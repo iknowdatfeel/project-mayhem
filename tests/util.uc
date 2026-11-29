@@ -1,6 +1,7 @@
 // mayhem.util: the lock (taken, a live owner kept, one left behind taken
 // over, one just taken without its pid yet left alone), the write through a
-// temporary file, JSON files, the "applying" flag. Prints one line per
+// temporary file, JSON files, the "applying" flag, the servers the URL
+// test keeps by the RAM. Prints one line per
 // failed expectation; no output means all is well.
 //   ucode tests/util.uc DIR
 'use strict';
@@ -90,5 +91,11 @@ expect('one of a process that is gone does not, and goes', !util.is_applying(run
 fs.writefile(`${run}/applying.sub`, '');
 system(`touch -d '-10 min' '${run}/applying.sub'`);
 expect('one older than 5 minutes does not, and goes', !util.is_applying(run) && !fs.stat(`${run}/applying.sub`), null);
+
+// the servers the dashboard's URL test keeps, by the RAM of the router
+expect('warm: 128 MB', util.warm_max('MemTotal:         124164 kB\n') == 16, util.warm_max('MemTotal:         124164 kB\n'));
+expect('warm: 256 MB', util.warm_max('MemTotal:         245040 kB\n') == 32, util.warm_max('MemTotal:         245040 kB\n'));
+expect('warm: 512 MB', util.warm_max('MemTotal:         503000 kB\n') == 64, util.warm_max('MemTotal:         503000 kB\n'));
+expect('warm: no MemTotal', util.warm_max('') == 64, util.warm_max(''));
 
 exit(fails ? 1 : 0);

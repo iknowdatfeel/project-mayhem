@@ -165,3 +165,23 @@ export function listening(ports) {
 
 	return filter(ports, (p) => found[int(p)] == true);
 };
+
+// How many servers the dashboard's URL test (warm.uc) keeps a connection
+// through: each one is open through xray and on to its server, in xray's
+// memory, for as long as the dashboard is open. 16 up to 128 MB of RAM, 32
+// up to 256 MB, else 64. MAYHEM_WARM_MAX: a number of its own; meminfo:
+// the text of /proc/meminfo (the tests).
+export function warm_max(meminfo) {
+	const own = int(getenv('MAYHEM_WARM_MAX') ?? '');
+
+	if (own > 0)
+		return own;
+
+	const m = match(meminfo ?? fs.readfile('/proc/meminfo') ?? '', /MemTotal:[ \t]+([0-9]+)/);
+	const kb = m ? int(m[1]) : 0;
+
+	if (kb <= 0)
+		return 64;
+
+	return kb <= 131072 ? 16 : kb <= 262144 ? 32 : 64;
+};

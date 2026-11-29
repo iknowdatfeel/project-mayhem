@@ -23,7 +23,7 @@
 import * as fs from 'fs';
 import * as socket from 'socket';
 import * as C from 'mayhem.const';
-import { read_json } from 'mayhem.util';
+import { read_json, warm_max } from 'mayhem.util';
 
 const RUN = C.RUN_DIR;
 const OUT = `${RUN}/warm.json`;
@@ -33,7 +33,7 @@ const NOW = `${RUN}/warm.now`;
 const PERIOD = int(getenv('MAYHEM_WARM_PERIOD') ?? 10) * 1000;	// ms between requests of a server
 const IDLE = int(getenv('MAYHEM_WARM_IDLE') ?? 60);			// s without the dashboard asking
 const TIMEOUT = int(getenv('MAYHEM_WARM_TIMEOUT') ?? 10) * 1000;	// ms for a connection or a request, as the single URL test (curl -m 10)
-const MAX = 64;			// servers kept warm
+const MAX = warm_max();	// servers kept warm: by the RAM of the router (mayhem.util)
 const OPENING = 6;		// connections being set up at once: each costs a handshake with
 				// a server (Reality and TLS load the CPU of a small router, and a
 				// busy router makes every number worse)

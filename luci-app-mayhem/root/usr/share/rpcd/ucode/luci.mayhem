@@ -13,7 +13,7 @@ import * as C from 'mayhem.const';
 import { tcp_ping } from 'mayhem.ping';
 import * as runstate from 'mayhem.runstate';
 import * as M from 'mayhem.metrics';
-import { q, read_json, write_json, write_atomic, is_applying, listening } from 'mayhem.util';
+import { q, read_json, write_json, write_atomic, is_applying, listening, warm_max } from 'mayhem.util';
 import { balancer_info } from 'mayhem.check';
 import { parse_version, version_newer } from 'mayhem.version';
 
@@ -620,7 +620,8 @@ const ICMP_MAX = 256;
 const WARM = getenv('MAYHEM_RPC_WARM') ?? '/usr/share/mayhem-luci/warm.uc';
 // How old the numbers of the last URL test may be when the dashboard opens.
 const WARM_LAST = 1800;
-const WARM_MAX = 64;
+// As many as warm.uc keeps (by the RAM of the router).
+const WARM_MAX = warm_max();
 
 // Servers may be reached over IPv6 (the TCP ping takes an IPv6 address of a
 // name only then).
