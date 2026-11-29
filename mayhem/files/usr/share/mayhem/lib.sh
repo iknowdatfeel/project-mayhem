@@ -164,10 +164,38 @@ mayhem_mark_restart() {
 	mv -f "$tmp" "$MAYHEM_RUN_DIR/xray.key"
 }
 
+# Will procd restart running xray for this start? Its instance watches
+# xray.key and geo.stamp (mayhem_instances): one of them differs from what
+# running xray started with (xray-run copies them). live.uc asks the same.
+# Without the copies it is not told: then the rules go in as before.
+mayhem_xray_restarts() {
+	local run="$MAYHEM_RUN_DIR"
+
+	[ -f "$run/active" ] || return 1
+	{ [ -f "$run/running.xray.key" ] && ! cmp -s "$run/xray.key" "$run/running.xray.key"; } ||
+		{ [ -f "$run/running.geo.stamp" ] && ! cmp -s "$run/geo.stamp" "$run/running.geo.stamp"; }
+}
+
 # Reload while xray works: new firewall rules and tunnel routes go in place
 # without restarting xray (a new section, a tunnel chosen as the main server).
+# dnsmasq is told in mayhem_dns_up (MAYHEM_DNS_FLUSH), which runs next: once
+# at most, and not at all when it restarts dnsmasq.
 mayhem_net_refresh() {
 	[ -f "$MAYHEM_RUN_DIR/active" ] || return 0
+
+	# procd restarts xray right after this start: the new xray-run puts in
+	# the whole ruleset and points dnsmasq at xray itself, and the stopped
+	# one takes them out (kill switch off). Put in here as well, the ruleset
+	# was loaded twice within seconds and dnsmasq told twice more. Only the
+	# rules of tunnels that are gone go here: with the kill switch the
+	# stopped xray-run leaves them, and the new one only adds.
+	if mayhem_xray_restarts; then
+		if ! cmp -s "$MAYHEM_RUN_DIR/tunnels" "$MAYHEM_RUN_DIR/running.tunnels"; then
+			mayhem_tunnels_sync "$MAYHEM_RUN_DIR/running.tunnels" "$MAYHEM_RUN_DIR/tunnels" nocheck
+			cp "$MAYHEM_RUN_DIR/tunnels" "$MAYHEM_RUN_DIR/running.tunnels" 2>/dev/null
+		fi
+		return 0
+	fi
 
 	if ! cmp -s "$MAYHEM_RUN_DIR/nft.conf" "$MAYHEM_RUN_DIR/running.nft.conf"; then
 		if mayhem_net_up; then
@@ -175,8 +203,11 @@ mayhem_net_refresh() {
 			mayhem_log "firewall rules changed without a restart"
 			# A set that starts empty (its domains changed) is filled by
 			# dnsmasq as it resolves; it does that for upstream answers only,
-			# not for what it has cached: drop its cache so the set fills.
-			[ -s "$MAYHEM_RUN_DIR/nft.emptied" ] && grep -q 'nftset=' "$MAYHEM_RUN_DIR/dnsmasq.conf" 2>/dev/null && mayhem_dnsmasq_hup
+			# not for what it has cached: its cache must go so the set fills.
+			# Its domains changed, so did dnsmasq's file: mayhem_dns_up
+			# restarts dnsmasq (no cache after that) and drops the cache
+			# only when it does not.
+			[ -s "$MAYHEM_RUN_DIR/nft.emptied" ] && grep -q 'nftset=' "$MAYHEM_RUN_DIR/dnsmasq.conf" 2>/dev/null && MAYHEM_DNS_FLUSH=1
 		else
 			mayhem_log "could not change the firewall rules, restarting xray" warn
 			mayhem_mark_restart
@@ -190,8 +221,10 @@ mayhem_net_refresh() {
 	fi
 
 	# New names of the rules (a section, a geo update): dnsmasq sends them to
-	# xray from now on.
+	# xray from now on - told by mayhem_dns_up, with the cache above.
+	MAYHEM_HUP_LATER=1
 	mayhem_dns_servers xray
+	MAYHEM_HUP_LATER=0
 
 	return 0
 }
@@ -500,9 +533,11 @@ mayhem_tun_rule_has() {
 # Reload: from the tunnels of $1 (in use) to those of $2. A tunnel that
 # stays keeps its rule, its route and its state: taking all of them down
 # and up again sent the traffic of every tunnel direct for as long as the
-# checks took (seconds per idle tunnel). Only new tunnels are checked here.
+# checks took (seconds per idle tunnel). Only new tunnels are checked here;
+# not at all with $3 "nocheck": xray restarts, and the new xray-run checks
+# every tunnel (mayhem_tunnels_up).
 mayhem_tunnels_sync() {
-	local old="$1" new="$2" name dev mark table v6 bal flushed="" line
+	local old="$1" new="$2" check="${3:-check}" name dev mark table v6 bal flushed="" line
 
 	[ -s "$new" ] || { mayhem_tunnels_down; return 0; }
 
@@ -540,7 +575,7 @@ mayhem_tunnels_sync() {
 	done < "$old"
 
 	# The state of new tunnels (and routes of the tables they took over).
-	mayhem_tunnels_check force
+	[ "$check" = nocheck ] || mayhem_tunnels_check force
 	return 0
 }
 
@@ -1298,7 +1333,13 @@ mayhem_dns_servers() {
 	fi
 
 	mv -f "$new" "$f"
-	mayhem_dnsmasq_hup
+
+	# A start tells dnsmasq once, in mayhem_dns_up (mayhem_net_refresh).
+	if [ "${MAYHEM_HUP_LATER:-0}" = 1 ]; then
+		MAYHEM_DNS_FLUSH=1
+	else
+		mayhem_dnsmasq_hup
+	fi
 }
 
 # Puts Mayhem's file into dnsmasq's conf-dir; restarts dnsmasq only when the
@@ -1329,7 +1370,13 @@ mayhem_dnsmasq_test() {
 }
 
 mayhem_dns_up() {
-	local d changed=0
+	# flush: mayhem_net_refresh emptied a set dnsmasq fills, or gave it other
+	# servers - a HUP, unless dnsmasq restarts here anyway (a restart reads
+	# both again): with an ad list each one goes over tens of thousands of
+	# names.
+	local d changed=0 flush="${MAYHEM_DNS_FLUSH:-0}"
+
+	MAYHEM_DNS_FLUSH=0
 
 	# xray-run switches dnsmasq to xray once xray listens. Until then the
 	# provider's servers; with the kill switch the names xray resolves get
@@ -1349,8 +1396,9 @@ mayhem_dns_up() {
 	# stays out of its conf-dir; the one there keeps working.
 	for d in $(mayhem_dnsmasq_dirs); do
 		cmp -s "$MAYHEM_RUN_DIR/dnsmasq.conf" "$d/$MAYHEM_DNSMASQ_FILE" && continue
-		mayhem_dnsmasq_test || return 1
-		break
+		mayhem_dnsmasq_test && break
+		[ "$flush" = 1 ] && mayhem_dnsmasq_hup
+		return 1
 	done
 
 	for d in $(mayhem_dnsmasq_dirs); do
@@ -1365,7 +1413,11 @@ mayhem_dns_up() {
 		changed=1
 	done
 
-	[ "$changed" = 1 ] && "$MAYHEM_DNSMASQ_INIT" restart >/dev/null 2>&1
+	if [ "$changed" = 1 ]; then
+		"$MAYHEM_DNSMASQ_INIT" restart >/dev/null 2>&1
+	elif [ "$flush" = 1 ]; then
+		mayhem_dnsmasq_hup
+	fi
 
 	return 0
 }

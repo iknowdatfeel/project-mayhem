@@ -575,7 +575,7 @@ chmod +x "$WORK/bin/ucode"
 reload_live() {
 	# what /etc/init.d/mayhem reload does before procd looks at the files
 	uc "$FILES/usr/share/mayhem/gen.uc" --out "$MAYHEM_RUN_DIR" 2>/dev/null &&
-		ip netns exec router env PATH="$WORK/bin:$PATH" sh -c ". '$FILES/usr/share/mayhem/lib.sh'; mayhem_live_update; mayhem_net_refresh"
+		ip netns exec router env PATH="$WORK/bin:$PATH" sh -c ". '$FILES/usr/share/mayhem/lib.sh'; mayhem_live_update; mayhem_net_refresh; mayhem_dns_up"
 }
 
 select_node() {
