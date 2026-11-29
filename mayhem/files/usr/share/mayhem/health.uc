@@ -338,8 +338,15 @@ function dns_start(dc) {
 	return cmd == '' ? null : fs.popen(`${cmd}wait`, 'r');
 }
 
+// While the remote DNS answers it is asked once a minute, not every run:
+// each of its servers is a request through the server in use (DoH a TLS
+// handshake as well). After a failure, and while it is down, every run.
+// The scheduler runs this every 20 s and a bit: 10 s less than DNS_EVERY
+// is every third run. MAYHEM_DNS_EVERY: seconds (the tests ask every run).
+const DNS_EVERY = int(getenv('MAYHEM_DNS_EVERY') ?? 60);
 const dc = state.dns_check;
-const dns_job = (dc && !ks) ? dns_start(dc) : null;
+const dns_due = h.dns.down == true || (h.dns.fails ?? 0) > 0 || started - (h.dns.checked ?? 0) + 10 >= DNS_EVERY;
+const dns_job = (dc && !ks && dns_due) ? dns_start(dc) : null;
 
 // What each section is checked with in this run: { user, cur } while it
 // works (cur null: not known yet), { down } while it goes direct.
@@ -599,6 +606,9 @@ if (!dc || ks) {
 
 	h.dns = {};
 }
+else if (!dns_due) {
+	// Not asked in this run (DNS_EVERY): it stays as it was.
+}
 else {
 	let ok = false, known = false;
 
@@ -620,7 +630,7 @@ else {
 			log('remote DNS answers again, names go to it again');
 		}
 
-		h.dns = {};
+		h.dns = { checked: time() };
 	}
 	else if (!d.down && ++d.fails >= FAILS) {
 		fs.writefile(`${RUN_DIR}/dns.degraded`, `${time()}\n`);

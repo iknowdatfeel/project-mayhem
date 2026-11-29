@@ -23,8 +23,12 @@ bad() {
 }
 
 mkdir -p "$T/bin" "$T/run" "$T/dnsmasq"
+# MAYHEM_CHECK_CURL: the checks go through the stand-in curl below, not
+# from health.uc's own sockets (tests/httpcheck.sh); MAYHEM_DNS_EVERY: the
+# remote DNS is asked every run, not once a minute.
 export MAYHEM_RUN_DIR="$T/run" MAYHEM_LIB_DIR="$FILES/usr/share/mayhem" MAYHEM_XRAY_BIN="$T/bin/xray" \
-	MAYHEM_DNS_SERVERS="$T/dnsmasq/mayhem.servers" MAYHEM_RESOLV_AUTO="$T/resolv.conf.auto" STUB="$T"
+	MAYHEM_DNS_SERVERS="$T/dnsmasq/mayhem.servers" MAYHEM_RESOLV_AUTO="$T/resolv.conf.auto" STUB="$T" \
+	MAYHEM_CHECK_CURL=1 MAYHEM_DNS_EVERY=0
 
 echo 'nameserver 10.9.9.9' > "$T/resolv.conf.auto"
 
@@ -168,6 +172,28 @@ if [ ! -f "$T/run/dns.degraded" ] && grep -q 'server=/youtube.com/127.0.0.1#1275
 else
 	bad "dns back: $(cat "$T/dnsmasq/mayhem.servers" 2>/dev/null)"
 fi
+
+# Once a minute while the remote DNS answers: not asked in the next run;
+# one checked a minute ago is, and after a failure it is asked every run.
+: > "$T/curl.log"
+MAYHEM_DNS_EVERY=60
+tick
+if grep -q 'dns=' "$T/curl.log"; then
+	bad "remote DNS that answers: asked again at once: $(cat "$T/curl.log")"
+else
+	ok "remote DNS that answers: not asked again within a minute"
+fi
+"$UCODE" -e "const fs = require('fs'); const h = json(fs.readfile('$T/run/health.json')); h.dns.checked = time() - 61; fs.writefile('$T/run/health.json', sprintf('%J', h));"
+: > "$T/dns_dead"
+tick; tick
+if [ "$(grep -c 'dns=' "$T/curl.log")" = 2 ] && [ -f "$T/run/dns.degraded" ]; then
+	ok "remote DNS asked after a minute, and every run after it failed"
+else
+	bad "dns once a minute: $(grep -c 'dns=' "$T/curl.log") asked, degraded $([ -f "$T/run/dns.degraded" ] && echo yes)"
+fi
+rm -f "$T/dns_dead"
+tick
+MAYHEM_DNS_EVERY=0
 
 # Kill switch on: the section that went direct is put back (not checked in
 # that run), nothing goes direct.
