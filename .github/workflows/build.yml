@@ -82,28 +82,23 @@ jobs:
         run: sudo env GITHUB_ACTIONS="$GITHUB_ACTIONS" UCODE=ucode XRAY=/tmp/xray/xray tests/netns.sh
 
   # MIPS has other errno numbers (EINPROGRESS 150, not 115) and is big- or
-  # little-endian: the TCP ping and the link parser, with ucode built for
-  # it, in a Debian container under QEMU.
+  # little-endian: the TCP ping and the link parser with the ucode OpenWrt
+  # ships for big-endian MIPS (mips_24kc, ath79 and the like), in its rootfs
+  # under QEMU. Debian has no mips64el image any more.
   test-mips:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
       - name: QEMU for other architectures
         run: sudo apt-get update && sudo apt-get install -y qemu-user-static binfmt-support
-      - name: ucode for mips64el, the tests
+      - name: ucode of OpenWrt 24.10 for mips_24kc, the tests
         run: |
-          docker run --rm --platform linux/mips64le -v "$PWD:/src" -w /src debian:bookworm sh -c '
+          docker run --rm -v "$PWD:/src" -w /src openwrt/rootfs:mips_24kc-24.10.8 /bin/sh -c '
             set -e
-            apt-get update -qq && apt-get install -y -qq cmake gcc g++ make git curl ca-certificates libjson-c-dev pkg-config >/dev/null
-            git clone -q --depth 1 https://github.com/openwrt/libubox.git /tmp/libubox
-            cmake -S /tmp/libubox -B /tmp/libubox/build -DBUILD_LUA=OFF -DBUILD_EXAMPLES=OFF >/dev/null
-            cmake --build /tmp/libubox/build --target install -j4 >/dev/null
-            git clone -q --depth 1 https://github.com/openwrt/uci.git /tmp/uci
-            cmake -S /tmp/uci -B /tmp/uci/build -DBUILD_LUA=OFF >/dev/null
-            cmake --build /tmp/uci/build --target install -j4 >/dev/null
-            ldconfig
-            sh tests/build-ucode.sh 24.10 /opt/ucode
-            u() { /opt/ucode/ucode -L "/src/mayhem/files/usr/share/ucode/*.uc" "$@"; }
+            mkdir -p /var/lock
+            opkg update >/dev/null
+            opkg install ucode ucode-mod-fs ucode-mod-socket >/dev/null
+            u() { ucode -L "/src/mayhem/files/usr/share/ucode/*.uc" "$@"; }
             out="$(u tests/ping.uc)" || { echo "ping: $out"; exit 1; }
             u tests/links.uc
           '
