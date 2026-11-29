@@ -833,16 +833,37 @@ mayhem_dns_catchup() {
 }
 
 # The connection log of xray (conn.log): every connection xray takes and every
-# DNS answer it gives. It is always a file, so the dashboard knows the names
-# and servers of connections opened before its window; mayhem_conn_fold keeps
-# only what it needs. An older xray-run left /dev/null there: xray opens the
-# path again when its logger restarts, so no restart of xray is needed.
+# DNS answer it gives. A file only while the dashboard shows the active
+# connections (and a minute after): else a link to /dev/null, so nothing is
+# written to RAM and folded every minute for a window nobody opens; the
+# names of connections opened before the window are not known then. The
+# window makes it a file (rpcd "connections"); xray opens the path again
+# when its logger restarts, so no restart of xray is needed.
 mayhem_conn_log() {
 	local f="$MAYHEM_RUN_DIR/conn.log"
 
 	[ -f "$f" ] && [ ! -L "$f" ] && return 0
 	: > "$f.new" && mv -f "$f.new" "$f"
 
+	[ -n "$(cat "$MAYHEM_RUN_DIR/xray.pid" 2>/dev/null)" ] &&
+		"$MAYHEM_XRAY_BIN" api restartlogger --server="127.0.0.1:$MAYHEM_API_PORT" >/dev/null 2>&1
+	return 0
+}
+
+# Is the window of the active connections open? The dashboard writes the time
+# to conn.watch at every poll of it (3 s): a minute without one, it is closed.
+mayhem_conn_watched() {
+	local wtime
+
+	wtime="$(cat "$MAYHEM_RUN_DIR/conn.watch" 2>/dev/null)"
+	case "$wtime" in ''|*[!0-9]*) return 1 ;; esac
+	[ $(($(date +%s) - wtime)) -lt 60 ]
+}
+
+# Nobody looks at the connections: the log goes to /dev/null.
+mayhem_conn_quiet() {
+	ln -sfn /dev/null "$MAYHEM_RUN_DIR/conn.log"
+	rm -f "$MAYHEM_RUN_DIR/conn.watch"
 	[ -n "$(cat "$MAYHEM_RUN_DIR/xray.pid" 2>/dev/null)" ] &&
 		"$MAYHEM_XRAY_BIN" api restartlogger --server="127.0.0.1:$MAYHEM_API_PORT" >/dev/null 2>&1
 	return 0
@@ -866,6 +887,7 @@ mayhem_conn_fold() {
 	size="$(wc -c < "$f" 2>/dev/null)"
 	if [ "${size:-0}" -le 0 ]; then
 		mayhem_unlock conn
+		mayhem_conn_watched || mayhem_conn_quiet
 		return 0
 	fi
 
@@ -927,17 +949,8 @@ mayhem_conn_fold() {
 	rm -f "$f.t.$$"
 	mayhem_unlock conn
 
-	local watch="$MAYHEM_RUN_DIR/conn.watch"
-	if [ -f "$watch" ]; then
-		local now wtime
-		now="$(date +%s)"
-		wtime="$(cat "$watch" 2>/dev/null || echo 0)"
-		if [ "$(( now - wtime ))" -ge 60 ]; then
-			ln -sfn /dev/null "$f"
-			[ -n "$(cat "$MAYHEM_RUN_DIR/xray.pid" 2>/dev/null)" ] &&
-				"$MAYHEM_XRAY_BIN" api restartlogger --server="127.0.0.1:$MAYHEM_API_PORT" >/dev/null 2>&1
-		fi
-	fi
+	# The window closed a minute ago (or was never opened): no more log.
+	mayhem_conn_watched || mayhem_conn_quiet
 	return 0
 }
 

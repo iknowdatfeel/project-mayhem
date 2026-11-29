@@ -1726,10 +1726,12 @@ function last_tcp_time(out) {
 // counters, whether dnsmasq runs and the latest handshake of every tunnel.
 // --- active connections ---------------------------------------------------------
 // xray writes every connection it takes ("from A accepted tcp:B [in >> out]")
-// and every DNS answer it gives to CONN_LOG; the scheduler folds it every
-// minute into CONN_NAMES (mayhem_conn_fold in lib.sh), so names and servers
-// are known for connections opened before the window. The connections still
-// in the kernel's table are the active ones.
+// and every DNS answer it gives to CONN_LOG while this window is open (a
+// minute after it closes, CONN_LOG is /dev/null again: mayhem_conn_fold);
+// the scheduler folds it every minute into CONN_NAMES, so names and servers
+// are known for connections opened while the window was open, and for older
+// ones only as far as an earlier window saw them. The connections still in
+// the kernel's table are the active ones.
 const CONN_READ_MAX = 262144;
 const CONN_KEEP = 131072;
 const CONN_ROWS = 300;
@@ -2007,16 +2009,21 @@ function tunnel_devices(state) {
 }
 
 function connections(stop, device) {
-	// Nothing to switch off: the log is always kept (folded by the scheduler).
-	if (stop)
+	// The window closed: the log goes to /dev/null at the next fold of the
+	// scheduler (within a minute; no xray process for it here).
+	if (stop) {
+		if (fs.access(`${RUN}/conn.watch`))
+			fs.writefile(`${RUN}/conn.watch`, `${time() - 60}\n`);
+
 		return { ok: true };
+	}
 
 	fs.writefile(`${RUN}/conn.watch`, `${time()}\n`);
 
 	const log = C.CONN_LOG;
 	let st = fs.lstat(log);
 
-	// An xray started by an older xray-run writes to /dev/null.
+	// Nobody looked at the connections: xray writes to /dev/null.
 	if (xray_pid() && st?.type != 'file') {
 		system(`sh -c '. ${LIB}/lib.sh; mayhem_conn_log' >/dev/null 2>&1`);
 		st = fs.lstat(log);

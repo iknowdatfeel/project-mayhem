@@ -1,5 +1,6 @@
 #!/bin/sh
-# Active connections on the dashboard: xray's connection log is always a file,
+# Active connections on the dashboard: xray's connection log is a file while
+# the window is open (else /dev/null),
 # the scheduler folds it into conn.names (mayhem_conn_fold, run here with
 # busybox awk when there is one, as on the router), the rpcd method reads both
 # - devices by their DHCP names (IPv6 by MAC), domains from the DNS answers,
@@ -69,12 +70,12 @@ call() {
 }
 
 fold() {
-	MAYHEM_RUN_DIR="$T/run" MAYHEM_LIB_DIR="$FILES/usr/share/mayhem" PATH="$T/bin:$PATH" MAYHEM_CONN_NAMES="${1:-3000}" \
+	MAYHEM_RUN_DIR="$T/run" MAYHEM_LIB_DIR="$FILES/usr/share/mayhem" MAYHEM_XRAY_BIN="$T/bin/xray" PATH="$T/bin:$PATH" MAYHEM_CONN_NAMES="${1:-3000}" \
 		sh -c '. "$MAYHEM_LIB_DIR/lib.sh"; mayhem_conn_fold'
 }
 
-# An xray started by an older xray-run writes to /dev/null: the window makes
-# it a file and xray reopens it.
+# Nobody looked at the connections: xray writes to /dev/null; the window
+# makes it a file and xray reopens it.
 ln -sfn /dev/null "$T/run/conn.log"
 call '{}' > "$T/out1"
 if [ -f "$T/run/conn.log" ] && [ ! -L "$T/run/conn.log" ] && grep -q restartlogger "$T/xray.calls"; then
@@ -175,12 +176,28 @@ else
 	ok "the FakeDNS range is marked only while xray has FakeDNS"
 fi
 
-# The window closes: the log stays a file (it is folded by the scheduler).
+# The window closes: the log stays a file until the next fold, which sends
+# it to /dev/null (xray reopens it).
 call '{ "stop": true }' > /dev/null
 if [ -f "$T/run/conn.log" ] && [ ! -L "$T/run/conn.log" ]; then
-	ok "closing the window keeps the log"
+	ok "closing the window keeps the log until the next fold"
 else
 	bad "log after closing: $(ls -l "$T/run")"
+fi
+: > "$T/xray.calls"
+echo '2026/10/26 19:07:00.000000 DOH//1.1.1.1 got answer: late.example. -> [10.1.1.1] 23ms' >> "$T/run/conn.log"
+fold
+if [ -L "$T/run/conn.log" ] && [ "$(readlink "$T/run/conn.log")" = /dev/null ] && grep -q restartlogger "$T/xray.calls" &&
+   grep -qx 'd 10.1.1.1 late.example' "$T/run/conn.names"; then
+	ok "a minute after the window closed: folded, then the log goes to /dev/null"
+else
+	bad "log off: $(ls -l "$T/run/conn.log") / $(cat "$T/xray.calls")"
+fi
+fold
+if [ -L "$T/run/conn.log" ] && [ "$(grep -c restartlogger "$T/xray.calls")" = 1 ]; then
+	ok "no fold and no xray call while nobody looks"
+else
+	bad "quiet fold: $(cat "$T/xray.calls")"
 fi
 
 kill "$live" 2>/dev/null
