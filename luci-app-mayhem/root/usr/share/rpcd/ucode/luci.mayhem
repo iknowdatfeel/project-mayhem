@@ -2234,7 +2234,9 @@ function warm_state(now_all) {
 	if (!xray_pid())
 		return { error: 'xray is not running' };
 
-	const state = read_json(`${RUN}/nodes.json`);
+	// Asked with every poll of the dashboard and every 700 ms of a latency
+	// test: nodes.json parsed once while it stays the same (read only here).
+	const state = nodes_cached();
 
 	if (!match(state?.probe_url ?? C.DEFAULT_PROBE_URL, /^https?:\/\/[A-Za-z0-9.-]+(:[0-9]+)?(\/|$)/))
 		return { error: 'not an http(s):// URL' };
