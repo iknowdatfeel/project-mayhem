@@ -521,7 +521,7 @@ mayhem_tunnels_up() {
 	done < "$MAYHEM_RUN_DIR/tunnels"
 
 	rm -f "$MAYHEM_RUN_DIR"/tunnel.*
-	mayhem_tunnels_check force
+	mayhem_tunnels_check fresh
 	return 0
 }
 
@@ -667,7 +667,7 @@ mayhem_tunnels_check() {
 	local name dev mark table v6 state was xpid
 
 	[ -s "$MAYHEM_RUN_DIR/tunnels" ] || return 0
-	[ -f "$MAYHEM_RUN_DIR/active" ] || [ "$1" = force ] || [ -f "$MAYHEM_RUN_DIR/xray.pid" ] || return 0
+	[ -f "$MAYHEM_RUN_DIR/active" ] || [ "$1" = force ] || [ "$1" = fresh ] || [ -f "$MAYHEM_RUN_DIR/xray.pid" ] || return 0
 
 	while read -r name dev mark table v6 bal; do
 		was="$(cat "$MAYHEM_RUN_DIR/tunnel.$name" 2>/dev/null)"
@@ -681,8 +681,12 @@ mayhem_tunnels_check() {
 			fi
 
 			# bal 0: a server of a proxy section, chosen by hand; its
-			# balancer keeps the choice.
-			if [ "$was" != up ] && [ "${bal:-1}" != 0 ]; then
+			# balancer keeps the choice. $1 "fresh": a new xray (xray-run,
+			# mayhem_tunnels_up), whose balancers of tunnel sections hold no
+			# choice to take back (the overrides name only those of proxy
+			# sections): each call was one more xray process at its start,
+			# before dnsmasq is pointed at it.
+			if [ "$was" != up ] && [ "${bal:-1}" != 0 ] && [ "$1" != fresh ]; then
 				mayhem_select "bal-$name" ""
 				[ -n "$was" ] && mayhem_log "tunnel $dev of section $name works again"
 			fi

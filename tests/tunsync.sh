@@ -88,6 +88,37 @@ else
 	bad "states: $(ls "$T/run")"
 fi
 
+# Before a restart of xray (nocheck): the rules follow, the checks are left
+# to the new xray-run.
+cp "$T/run/tunnels" "$T/run/running.tunnels"
+printf 'a awg1 0x4000001 111 0\nd awg2 0x4000002 112 0\n' > "$T/run/tunnels"
+lib "mayhem_tunnels_sync '$T/run/running.tunnels' '$T/run/tunnels' nocheck" 2>/dev/null
+if grep -q 'fwmark 0x4000002/0x40000ff lookup 112' "$T/rules4" && ! grep -q 'lookup 113' "$T/rules4" && [ ! -f "$T/run/tunnel.d" ]; then
+	ok "nocheck: rules of new and gone tunnels, no check"
+else
+	bad "nocheck: $(cat "$T/rules4") / $(ls "$T/run")"
+fi
+
+# The start of xray (mayhem_tunnels_up): a working tunnel leaves its
+# balancer as the new xray has it (no xray api call); one that comes back
+# later gets its choice taken back.
+sel() { sh -c ". '$MAYHEM_LIB_DIR/lib.sh'; mayhem_tunnel_ok() { [ -d '$T/sys/'\"\$1\" ]; }; mayhem_select() { echo \"\$*\" >> '$T/select.log'; }; $1"; }
+printf 'a awg1 0x4000001 111 0\n' > "$T/run/tunnels"
+: > "$T/select.log"
+sel "mayhem_tunnels_up" 2>/dev/null
+if [ ! -s "$T/select.log" ] && [ "$(cat "$T/run/tunnel.a" 2>/dev/null)" = up ]; then
+	ok "start: a working tunnel costs no xray api call"
+else
+	bad "start: $(cat "$T/select.log") / $(cat "$T/run/tunnel.a" 2>/dev/null)"
+fi
+echo down > "$T/run/tunnel.a"
+sel "mayhem_tunnels_check force" 2>/dev/null
+if grep -qx 'bal-a ' "$T/select.log"; then
+	ok "a tunnel that works again gets its balancer back"
+else
+	bad "back: $(cat "$T/select.log")"
+fi
+
 rm -rf "$T"
 [ "$fail" = 0 ] && echo "tunnel sync tests passed"
 exit "$fail"
