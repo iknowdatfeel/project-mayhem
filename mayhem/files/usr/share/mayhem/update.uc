@@ -28,6 +28,9 @@ const RETRY_S = 15 * 60;
 const NIGHTLY_MIN_AGE_S = 20 * 3600;
 const MAX_AGE_S = 48 * 3600;
 const LIST_MAX_BYTES = 20 * 1024 * 1024;
+// When this run began: a source with last_ok from then on was downloaded in
+// it (next_due(), which runs a download later, minutes for a big file).
+const STARTED = time();
 
 // A write that must not fail: the run stops with the error.
 function write_file(path, data) {
@@ -631,9 +634,12 @@ function next_due(cfg, state, now) {
 
 		let t;
 
-		// downloaded in this run: its index (read before) is the old one
-		if (st.last_ok == now)
-			t = min(now + MAX_AGE_S, nightly_at(now, hour, now));
+		// downloaded in this run: its index (read before) is the old one.
+		// Not "last_ok == now": now is the end of the run, and a download
+		// of minutes made the source due at once (one more run of this
+		// script a minute later).
+		if ((st.last_ok ?? 0) >= STARTED)
+			t = min(st.last_ok + MAX_AGE_S, nightly_at(st.last_ok, hour, now));
 		else if (geo_due(cfg, src, cats, st, now))
 			t = now;
 		else {

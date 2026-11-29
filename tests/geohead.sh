@@ -13,6 +13,7 @@ UCODE="${UCODE:-ucode}"
 T="$(mktemp -d)"
 fail=0
 srv=""
+slow=""
 
 ok() { printf 'ok   %s\n' "$1"; }
 bad() {
@@ -22,7 +23,7 @@ bad() {
 		printf '::error title=%s::%s\n' "$(basename "$0")" "$1"
 	fi
 }
-cleanup() { [ -n "$srv" ] && kill "$srv" 2>/dev/null; rm -rf "$T"; }
+cleanup() { [ -n "$srv" ] && kill "$srv" 2>/dev/null; [ -n "$slow" ] && kill "$slow" 2>/dev/null; rm -rf "$T"; }
 trap cleanup EXIT
 
 mkdir -p "$T/www" "$T/uci" "$T/geo" "$T/run" "$T/bin"
@@ -104,6 +105,42 @@ if [ "$(gets)" = 3 ]; then
 	ok "a changed file: downloaded"
 else
 	bad "changed file: GET $(gets)"
+fi
+
+# A download that takes a while (here 1.5 s) of a source never downloaded:
+# data.next says when the next run is due - not at once (it compared the
+# time of the download with the end of the run, and the old index, read
+# before it, made the source due again).
+mkdir -p "$T/slow"
+cp "$T/www/geosite.dat" "$T/slow/geosite.dat"
+sport="$(python3 -I -c 'import socket; s = socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1])')"
+python3 -I -u -c '
+import http.server, os, sys, time
+os.chdir(sys.argv[1])
+class H(http.server.SimpleHTTPRequestHandler):
+	def do_GET(self):
+		time.sleep(1.5)
+		return super().do_GET()
+	def log_message(self, *a):
+		pass
+http.server.ThreadingHTTPServer(("127.0.0.1", int(sys.argv[2])), H).serve_forever()
+' "$T/slow" "$sport" >/dev/null 2>&1 &
+slow=$!
+sleep 0.5
+{
+	printf "config geo 'geo'\n\toption via_xray '0'\n\n"
+	printf "config geo_source 'hs'\n\toption kind 'geosite'\n\toption url 'http://127.0.0.1:%s/geosite.dat'\n\n" "$port"
+	printf "config geo_source 'sl'\n\toption kind 'geosite'\n\toption url 'http://127.0.0.1:%s/geosite.dat'\n\n" "$sport"
+	printf "config section 'main'\n\toption type 'proxy'\n\tlist link 'trojan://pw@de.example:443?sni=de.example#DE'\n"
+	printf "\tlist domain 'geosite:hs:youtube'\n\tlist domain 'geosite:sl:other'\n"
+} > "$T/uci/mayhem"
+PATH="$T/bin:$PATH" MAYHEM_UCI_DIR="$T/uci" MAYHEM_GEO_DIR="$T/geo" MAYHEM_RUN_DIR="$T/run" MAYHEM_TMP_DIR="$T" \
+	"$UCODE" -L "$FILES/usr/share/ucode/*.uc" "$FILES/usr/share/mayhem/update.uc" geo sl >/dev/null 2>&1
+read -r next _ < "$T/run/data.next" 2>/dev/null
+if [ -f "$T/geo/sl.json" ] && [ "${next:-0}" -gt $(($(date +%s) + 3600)) ]; then
+	ok "a slow download: the next run is not due at once"
+else
+	bad "slow download: data.next $(cat "$T/run/data.next" 2>/dev/null), index $([ -f "$T/geo/sl.json" ] && echo yes)"
 fi
 
 exit "$fail"
