@@ -36,25 +36,47 @@ mayhem_net_up() {
 		fi
 	fi
 
-	# Without IPv6 policy routing the IPv6 TPROXY rule would blackhole traffic.
-	# The addresses dnsmasq put into the sets go into the new table in the
-	# same transaction.
-	{
-		cat "$run/nft.conf"
-		mayhem_nft_kept
-	} > "$run/nft.apply"
+	# Without IPv6 policy routing the IPv6 TPROXY rule would blackhole traffic
+	# (mayhem_nft_apply). The table Mayhem put in (nft.applied) is changed
+	# in place: the sets that stay the same are left as they are, with what
+	# they hold (mayhem_nft_delta). Without it, or when nft refuses that,
+	# the table is made anew, and the addresses dnsmasq put into its sets go
+	# into it in the same transaction (mayhem_nft_kept). nft.how: which of
+	# the two the last change was.
+	local rc=1 tx="$run/nft.apply"
 
-	local rc
-	if [ "$v6" = 1 ]; then
-		nft -f "$run/nft.apply"
+	if mayhem_nft_delta > "$tx"; then
+		mayhem_nft_apply "$tx" "$v6" 2>/dev/null
 		rc=$?
-	else
-		sed '/meta nfproto ipv6/d' "$run/nft.apply" | nft -f -
-		rc=$?
+		[ "$rc" = 0 ] && echo delta > "$run/nft.how"
 	fi
+
+	if [ "$rc" != 0 ]; then
+		{
+			cat "$run/nft.conf"
+			mayhem_nft_kept
+		} > "$tx"
+
+		mayhem_nft_apply "$tx" "$v6"
+		rc=$?
+		[ "$rc" = 0 ] && echo full > "$run/nft.how"
+	fi
+
 	# the rules and every kept address once more, in RAM
-	rm -f "$run/nft.apply"
+	rm -f "$tx"
+	# what the kernel has now (a copy: nft.conf is replaced, never written
+	# into, but the kill switch's hold copies over it)
+	[ "$rc" = 0 ] && cp "$run/nft.conf" "$run/nft.applied"
 	return "$rc"
+}
+
+# nft -f FILE; without IPv6 interception ($2 not 1) its IPv6 rules left out.
+mayhem_nft_apply() {
+	if [ "$2" = 1 ]; then
+		nft -f "$1"
+	else
+		sed '/meta nfproto ipv6/d' "$1" | nft -f -
+	fi
 }
 
 # The sets dnsmasq fills as it resolves (tun_<section>_d4, px_d6, oth_d4...):
@@ -67,17 +89,38 @@ mayhem_net_up() {
 # out of a tunnel would still go into it. The names of the sets that start
 # empty go to nft.emptied.
 mayhem_nft_kept() {
-	local new="$MAYHEM_RUN_DIR/dnsmasq.conf" old="" d set
+	local set
 
 	: > "$MAYHEM_RUN_DIR/nft.emptied"
-	nft list table inet "$MAYHEM_NFT_TABLE" >/dev/null 2>&1 || return 0
+	# -t: without the elements of the sets (a geoip category is thousands)
+	nft -t list table inet "$MAYHEM_NFT_TABLE" >/dev/null 2>&1 || return 0
+	mayhem_nft_dyn_changed
+
+	while read -r set; do
+		if grep -qx -F "$set" "$MAYHEM_RUN_DIR/nft.changed"; then
+			echo "$set" >> "$MAYHEM_RUN_DIR/nft.emptied"
+			continue
+		fi
+
+		mayhem_nft_dump "$set"
+	done < "$MAYHEM_RUN_DIR/nft.dynsets"
+}
+
+# nft.dynsets: the sets of nft.conf that dnsmasq fills; nft.changed: those of
+# them whose domains changed (all of them when dnsmasq has no file of Mayhem
+# yet).
+mayhem_nft_dyn_changed() {
+	local new="$MAYHEM_RUN_DIR/dnsmasq.conf" old="" d
 
 	for d in $(mayhem_dnsmasq_dirs); do
 		[ -f "$d/$MAYHEM_DNSMASQ_FILE" ] && { old="$d/$MAYHEM_DNSMASQ_FILE"; break; }
 	done
 
 	sed -n 's/^\tset \([A-Za-z0-9_]*_d[46]\) {$/\1/p' "$MAYHEM_RUN_DIR/nft.conf" > "$MAYHEM_RUN_DIR/nft.dynsets"
-	[ -s "$MAYHEM_RUN_DIR/nft.dynsets" ] || return 0
+	if [ ! -s "$MAYHEM_RUN_DIR/nft.dynsets" ]; then
+		: > "$MAYHEM_RUN_DIR/nft.changed"
+		return 0
+	fi
 
 	# The sets whose nftset= lines changed between the old and the new file
 	# (or all of them without an old one): one pass of awk over each file.
@@ -111,41 +154,124 @@ mayhem_nft_kept() {
 					print s
 			}
 		}' "$MAYHEM_RUN_DIR/nft.dynsets" "${old:-/dev/null}" "$new" > "$MAYHEM_RUN_DIR/nft.changed"
+}
+
+# The "add element" lines that put back what the running set $1 holds.
+mayhem_nft_dump() {
+	# "elements = { a, b expires 5m,\n c }": the addresses, 500 a line.
+	nft list set inet "$MAYHEM_NFT_TABLE" "$1" 2>/dev/null | awk -v t="$MAYHEM_NFT_TABLE" -v s="$1" '
+		/elements = \{/ { on = 1; sub(/.*elements = \{/, "") }
+		on {
+			end = sub(/\}.*/, "")
+			n = split($0, e, ",")
+			for (i = 1; i <= n; i++) {
+				m = split(e[i], w, " ")
+				if (w[1] != "") {
+					ex = ""
+					for (j = 2; j < m; j++)
+						if (w[j] == "expires" && w[j + 1] != "")
+							ex = " expires " w[j + 1]
+					a[++k] = w[1] ex
+				}
+			}
+			if (end)
+				on = 0
+		}
+		END {
+			for (i = 1; i <= k; i += 500) {
+				line = ""
+				for (j = i; j <= k && j < i + 500; j++)
+					line = line (j > i ? ", " : "") a[j]
+				printf "add element inet %s %s { %s }\n", t, s, line
+			}
+		}'
+}
+
+# The new ruleset (nft.conf) as a change of the table Mayhem put in the
+# kernel (nft.applied): every chain anew, the sets that differ or are new
+# anew, those gone deleted, and the others left as they are - a geoip
+# category is not loaded again, and what dnsmasq put into a set stays
+# without being read out and put back. A set dnsmasq fills whose domains
+# changed is emptied; one made anew gets back what it held when its domains
+# did not change (as mayhem_nft_kept). Prints one transaction; 1 when there
+# is no such table (then it is made anew).
+mayhem_nft_delta() {
+	local run="$MAYHEM_RUN_DIR" t="$MAYHEM_NFT_TABLE" plan="$MAYHEM_RUN_DIR/nft.plan" set
+
+	: > "$run/nft.emptied"
+	[ -s "$run/nft.applied" ] && [ -s "$run/nft.conf" ] || return 1
+	nft -t list table inet "$t" >/dev/null 2>&1 || return 1
+
+	# "chain NAME" for the chains of the old table, "drop SET" for its sets
+	# that are gone or differ, "keep SET" or "new SET" for those of the new
+	# one. The blocks are compared line by line as they come (a set of a
+	# geoip category is thousands of lines).
+	awk '
+		/^\t(set|chain) [A-Za-z0-9_]+ \{$/ {
+			k = $1; nm = $2; cur = k " " nm; inb = 1
+			if (FILENAME == ARGV[1]) {
+				if (k == "chain")
+					chains[++nc] = nm
+				else
+					olds[nm] = 1
+				oc[cur] = 0
+			}
+			else {
+				ncn[cur] = 0
+				if (k == "set") {
+					news[nm] = 1
+					order[++nn] = nm
+				}
+			}
+			next
+		}
+		!inb { next }
+		FILENAME == ARGV[1] { ol[cur, ++oc[cur]] = $0 }
+		FILENAME == ARGV[2] && ol[cur, ++ncn[cur]] != $0 { diff[cur] = 1 }
+		$0 == "\t}" { inb = 0 }
+		END {
+			for (i = 1; i <= nc; i++)
+				print "chain " chains[i]
+			for (s in olds)
+				if (!(s in news) || diff["set " s] || oc["set " s] != ncn["set " s])
+					print "drop " s
+			for (i = 1; i <= nn; i++) {
+				s = order[i]
+				if ((s in olds) && !diff["set " s] && oc["set " s] == ncn["set " s])
+					print "keep " s
+				else
+					print "new " s
+			}
+		}' "$run/nft.applied" "$run/nft.conf" > "$plan" || { rm -f "$plan"; return 1; }
+
+	mayhem_nft_dyn_changed
+
+	# The rules go first (nothing then refers to a set), the sets that go
+	# next, then the new table: its new sets and every chain.
+	awk -v t="$t" '$1 == "chain" { print "flush chain inet " t " " $2 }' "$plan"
+	awk -v t="$t" '$1 == "chain" { print "delete chain inet " t " " $2 }' "$plan"
+	awk -v t="$t" '$1 == "drop" { print "delete set inet " t " " $2 }' "$plan"
+	awk -v t="$t" '
+		FILENAME == ARGV[1] { if ($1 == "keep") keep[$2] = 1; next }
+		!on { if ($0 == "table inet " t " {") { on = 1; print } next }
+		/^\tset [A-Za-z0-9_]+ \{$/ { skip = ($2 in keep) }
+		!skip { print }
+		skip && $0 == "\t}" { skip = 0 }' "$plan" "$run/nft.conf"
 
 	while read -r set; do
-		if grep -qx -F "$set" "$MAYHEM_RUN_DIR/nft.changed"; then
-			echo "$set" >> "$MAYHEM_RUN_DIR/nft.emptied"
-			continue
+		if grep -qxF "keep $set" "$plan"; then
+			grep -qxF "$set" "$run/nft.changed" || continue
+			echo "flush set inet $t $set"
+			echo "$set" >> "$run/nft.emptied"
+		elif grep -qxF "$set" "$run/nft.changed"; then
+			echo "$set" >> "$run/nft.emptied"
+		else
+			mayhem_nft_dump "$set"
 		fi
+	done < "$run/nft.dynsets"
 
-		# "elements = { a, b expires 5m,\n c }": the addresses, 500 a line.
-		nft list set inet "$MAYHEM_NFT_TABLE" "$set" 2>/dev/null | awk -v t="$MAYHEM_NFT_TABLE" -v s="$set" '
-			/elements = \{/ { on = 1; sub(/.*elements = \{/, "") }
-			on {
-				end = sub(/\}.*/, "")
-				n = split($0, e, ",")
-				for (i = 1; i <= n; i++) {
-					m = split(e[i], w, " ")
-					if (w[1] != "") {
-						ex = ""
-						for (j = 2; j < m; j++)
-							if (w[j] == "expires" && w[j + 1] != "")
-								ex = " expires " w[j + 1]
-						a[++k] = w[1] ex
-					}
-				}
-				if (end)
-					on = 0
-			}
-			END {
-				for (i = 1; i <= k; i += 500) {
-					line = ""
-					for (j = i; j <= k && j < i + 500; j++)
-						line = line (j > i ? ", " : "") a[j]
-					printf "add element inet %s %s { %s }\n", t, s, line
-				}
-			}'
-	done < "$MAYHEM_RUN_DIR/nft.dynsets"
+	rm -f "$plan"
+	return 0
 }
 
 # Is the fwmark rule of IPv$1 in place?
@@ -294,6 +420,7 @@ mayhem_net_down() {
 	mayhem_tunnels_down
 
 	nft delete table inet "$MAYHEM_NFT_TABLE" 2>/dev/null
+	rm -f "$MAYHEM_RUN_DIR/nft.applied"
 
 	for i in 1 2 3; do
 		ip rule del fwmark "$mark" table "$MAYHEM_RT_TABLE" 2>/dev/null || break
@@ -412,7 +539,7 @@ mayhem_hold_up() {
 
 	mayhem_run_dir
 
-	if ! nft list table inet "$MAYHEM_NFT_TABLE" >/dev/null 2>&1; then
+	if ! nft -t list table inet "$MAYHEM_NFT_TABLE" >/dev/null 2>&1; then
 		[ -s "$d/nft" ] || return 1
 
 		cp "$d/nft" "$run/nft.conf" || return 1

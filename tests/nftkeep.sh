@@ -105,6 +105,71 @@ if ! has tun_b_d4 3.3.3.3 && grep -qx tun_b_d4 "$T/run/nft.emptied" && ! grep -q
 else
 	bad "changed: $(nft list set inet mayhem tun_b_d4) / $(cat "$T/run/nft.emptied")"
 fi
+if [ "$(cat "$T/run/nft.how" 2>/dev/null)" = delta ] && cmp -s "$T/run/nft.conf" "$T/run/nft.applied"; then
+	ok "the table was changed in place"
+else
+	bad "change in place: $(cat "$T/run/nft.how" 2>/dev/null)"
+fi
+
+# In place: a set whose elements changed is made anew with them, one that
+# is gone goes, a new one comes, a set dnsmasq fills whose definition
+# changed (but not its domains) gets its addresses back; the others stay.
+cp "$T/run/dnsmasq.conf" "$T/dnsmasq.d/mayhem.conf"
+nft add element inet mayhem tun_a_d4 '{ 1.1.1.1 }'
+nft add element inet mayhem tun_a_d6 '{ 2001:db8::1 }'
+cat > "$T/run/nft.conf" <<'NFT'
+table inet mayhem
+delete table inet mayhem
+
+table inet mayhem {
+	set direct4 {
+		type ipv4_addr
+		flags interval
+		elements = { 5.0.0.0/8, 9.9.9.9 }
+	}
+	set tun_a_d4 {
+		type ipv4_addr
+	}
+	set tun_a_d6 {
+		type ipv6_addr
+		flags timeout
+		timeout 1h
+	}
+	set oth_d4 {
+		type ipv4_addr
+		flags timeout
+		timeout 1h
+	}
+
+	chain prerouting {
+		type filter hook prerouting priority mangle; policy accept;
+		ip daddr @direct4 counter return
+		ip daddr @tun_a_d4 counter return
+		ip6 daddr @tun_a_d6 counter return
+	}
+}
+NFT
+net_up
+if [ "$(cat "$T/run/nft.how")" = delta ] && has direct4 9.9.9.9 && ! nft list set inet mayhem tun_b_d4 >/dev/null 2>&1 &&
+   has tun_a_d4 1.1.1.1 && has tun_a_d6 2001:db8::1 && has oth_d4 4.4.4.4 &&
+   nft list set inet mayhem tun_a_d6 | grep -q 'flags timeout'; then
+	ok "in place: changed and new sets anew, a gone one deleted, the others kept"
+else
+	bad "in place: $(cat "$T/run/nft.how") / $(nft list ruleset | head -c 600)"
+fi
+
+# What Mayhem put in is not what the kernel has (here a chain that is not
+# there): the change is refused, and the table is made anew.
+printf '\tchain gone {\n\t}\n' >> "$T/run/nft.applied"
+printf '\n' >> "$T/run/nft.conf"
+net_up
+if [ "$(cat "$T/run/nft.how")" = full ] && has direct4 9.9.9.9 && has tun_a_d4 1.1.1.1; then
+	ok "a change nft refuses: the table made anew, addresses kept"
+else
+	bad "fallback: $(cat "$T/run/nft.how") / $(nft list ruleset | head -c 600)"
+fi
+# the table of the tests below
+conf 'meta l4proto udp counter return'
 
 # A tunnel with a big list: 5000 nftset= lines a set. Unchanged sets are
 # told apart from a changed one in time that grows with the lines, not with
