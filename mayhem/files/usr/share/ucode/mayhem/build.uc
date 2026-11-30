@@ -798,6 +798,73 @@ function geo_bad(warn, sec, g, n) {
 	}
 }
 
+// --- geo data a reload does not read -----------------------------------------
+// What the xray config takes from the geo data is little: whether a geoip
+// category has subnets for the kernel, what of a block section dnsmasq
+// refuses, the warnings. nft.conf and dnsmasq.conf take the subnets and the
+// domains themselves, and a reload often finds them in the net cache: the
+// categories (geoip:ru, an ad list: megabytes of JSON) were read and spread
+// out for nothing. model.net_cache.memo (gen.uc) keeps the little for the
+// rest of the model as it is (net_cache.base: the rules, the geo files, the
+// settings), and the geo data is read only when the files are built.
+
+// The geo data in the model, read now if it is lazy.
+function geo_full(model) {
+	if (model.ensure_geo)
+		model.ensure_geo();
+}
+
+// run(warn) once for this model: its result, or what light(result) kept of
+// it (with the warnings it gave, said again, and the names geo_bad() told).
+function geo_memo(model, id, warn, run, light) {
+	const M = model.net_cache?.memo;
+	const e = M ? M.get(id) : null;
+
+	if (e) {
+		for (let k in e.told ?? [])
+			BAD_NAMES_TOLD[k] = true;
+
+		for (let w in e.said ?? [])
+			warn(w);
+
+		return e.v;
+	}
+
+	const told = { ...BAD_NAMES_TOLD };
+	const said = [];
+	const v = run((m) => {
+		push(said, m);
+		warn(m);
+	});
+
+	if (M)
+		M.put(id, { v: light(v), said: said, told: filter(keys(BAD_NAMES_TOLD), (k) => !told[k]) });
+
+	return v;
+}
+
+// The subnets of a section's geoip categories that go into the kernel
+// (collect_rules: RL.cidr_keys), worked out once when the files are built.
+function rl_subnets(model, RL) {
+	if (RL.geo4 == null) {
+		geo_full(model);
+
+		const v4 = [], v6 = [];
+
+		for (let k in RL.cidr_keys ?? []) {
+			const c = model.geo?.cidrs?.[k];
+
+			for (let v in c?.v4 ?? []) push(v4, v);
+			for (let v in c?.v6 ?? []) push(v6, v);
+		}
+
+		RL.geo4 = v4;
+		RL.geo6 = v6;
+	}
+
+	return RL;
+}
+
 // A name of geo data for dnsmasq: lowercase, or null when it is not a
 // domain name.
 function geo_name(n) {
@@ -1111,8 +1178,9 @@ function collect_nodes(sec, model, warn) {
 
 // Rules of a section from its own entries, geo categories and rule lists.
 // G collects what the data updater still has to download.
-// Returns { domains, ip4, ip6, geoip (ext: refs for xray), geo4, geo6 (subnets of
-// geoip categories for nftables) }.
+// Returns { domains, ip4, ip6, geoip (ext: refs for xray), cidr_keys (the
+// geoip categories whose subnets go into nftables: rl_subnets() gives them as
+// geo4, geo6) }.
 function collect_rules(sec, model, warn, G) {
 	const name = sec['.name'];
 	if (model.ensure_lists && (length(entries(sec.list_url)) || length(entries(sec.list_file))))
@@ -1120,7 +1188,17 @@ function collect_rules(sec, model, warn, G) {
 
 	const sources = model.geo?.sources ?? [];
 	const domains = uset(), ip4 = uset(), ip6 = uset(), geoip = uset();
-	const geo4 = [], geo6 = [], sites = [], geo_nosub = [], geoip_xray = [];
+	const cidr_keys = [], sites = [], geo_nosub = [], geoip_xray = [];
+
+	// Does the category have subnets the kernel can match (not reversed)?
+	// From the memo when the geo data is not read (geo_memo).
+	const subnets_ok = (key) => geo_memo(model, `cidr:${key}`, warn, () => {
+		geo_full(model);
+
+		const c = model.geo?.cidrs?.[key];
+
+		return (c && !c.reverse) ? true : false;
+	}, (v) => v);
 
 	const geo = (g, text) => {
 		const x = resolve(sources, g);
@@ -1129,9 +1207,6 @@ function collect_rules(sec, model, warn, G) {
 			warn(`section "${name}": ${text}: ${x.error}; skipped`);
 			return;
 		}
-
-		if (model.ensure_geo)
-			model.ensure_geo();
 
 		if (x.state != 'ready') {
 			G.pending[x.source] ??= [];
@@ -1154,12 +1229,8 @@ function collect_rules(sec, model, warn, G) {
 
 		geoip.add(`ext:${x.file}:${g.neg ? '!' : ''}${x.cat}`);
 
-		const c = model.geo?.cidrs?.[`${x.source}:${x.cat}`];
-
-		if (c && !g.neg && !c.reverse) {
-			for (let v in c.v4) push(geo4, v);
-			for (let v in c.v6) push(geo6, v);
-		}
+		if (!g.neg && subnets_ok(`${x.source}:${x.cat}`))
+			push(cidr_keys, `${x.source}:${x.cat}`);
 		else {
 			push(geo_nosub, text);
 			push(geoip_xray, `ext:${x.file}:${g.neg ? '!' : ''}${x.cat}`);
@@ -1268,7 +1339,7 @@ function collect_rules(sec, model, warn, G) {
 
 	return {
 		domains: domains.items, ip4: ip4.items, ip6: ip6.items,
-		geoip: geoip.items, geo4: geo4, geo6: geo6, sites: sites, geo_nosub: geo_nosub, geoip_xray: geoip_xray
+		geoip: geoip.items, cidr_keys: cidr_keys, geo4: null, geo6: null, sites: sites, geo_nosub: geo_nosub, geoip_xray: geoip_xray
 	};
 }
 
@@ -1346,6 +1417,10 @@ function domain_covered(seen, name) {
 // dnsmasq's /name/ also matches subdomains, which need an explicit exception.
 function direct_dns_rules(routed, model, warn) {
 	const domains = uset(), exact = uset();
+
+	// The geo data is read only now when nothing before needed it (geo_memo).
+	if (length(filter(routed, (r) => r.type == 'exclusion' && length(r.RL.sites ?? []))))
+		geo_full(model);
 	for (let r in routed) {
 		if (r.type != 'exclusion') continue;
 		let skipped = 0;
@@ -1658,13 +1733,30 @@ export function build(model) {
 	const dns_redirect = is_true(D.hijack ?? '1');
 	const excl_domains = uset();
 	const px4 = uset(), px6 = uset();	// subnets that reach xray when only the lists are captured
+	// What only nft.conf and dnsmasq.conf take (the subnets and domains of
+	// the geo data among them): done in this order once it is known that
+	// they are not in the net cache (geo_memo). Pushed by these helpers, with
+	// what they need as arguments (not variables of the loop's body).
+	const later = [];
+	const subnets_later = (s4, s6, RL, ips4, ips6) => push(later, () => {
+		rl_subnets(model, RL);
+		s4.add_all(ips4);
+		s4.add_all(RL.geo4);
+		s6.add_all(ips6);
+		s6.add_all(RL.geo6);
+	});
+	const block_later = (bd, RL, name) => push(later, () =>
+		push(dns_block, ...(bd.lists ?? block_for_dnsmasq(RL, model, name, null).lists)));
+	const tunnel_later = (t, RL, ips4, ips6, kd) => push(later, () => {
+		rl_subnets(model, RL);
+		t.ip4 = [ ...ips4, ...RL.geo4 ];
+		t.ip6 = t.v6 ? [ ...ips6, ...RL.geo6 ] : [];
+		t.domains = kd ?? kernel_domains(t.name, RL, model, () => null);
+	});
 
 	// IP rules of a section whose traffic goes through xray.
 	const to_xray = (sn, RL) => {
-		px4.add_all(RL.ip4);
-		px4.add_all(RL.geo4);
-		px6.add_all(RL.ip6);
-		px6.add_all(RL.geo6);
+		subnets_later(px4, px6, RL, RL.ip4, RL.ip6);
 
 		if (!capture_all)
 			for (let g in RL.geo_nosub)
@@ -2032,10 +2124,7 @@ export function build(model) {
 
 			excl_domains.add_all(domains);
 
-			sets.direct4.add_all(ips4);
-			sets.direct4.add_all(RL.geo4);
-			sets.direct6.add_all(ips6);
-			sets.direct6.add_all(RL.geo6);
+			subnets_later(sets.direct4, sets.direct6, RL, ips4, ips6);
 
 			// Ports: everything to them goes direct, whatever the address; the
 			// domains and addresses of the section go direct on any port.
@@ -2062,10 +2151,12 @@ export function build(model) {
 
 			// Spelled-out domains are refused by dnsmasq (DNS of the network
 			// redirected to it); xray keeps only what dnsmasq cannot match.
-			const bd = dns_redirect ? block_for_dnsmasq(RL, model, name, warn) : null;
+			// The names themselves only for dnsmasq.conf (geo_memo).
+			const bd = dns_redirect ? geo_memo(model, `block:${name}`, warn, (w) => block_for_dnsmasq(RL, model, name, w),
+				(r) => r ? { count: r.count, keep: r.keep, sites: r.sites } : null) : null;
 
 			if (bd) {
-				push(dns_block, ...bd.lists);
+				block_later(bd, RL, name);
 				rule_domains = bd.keep;
 				state.sections[name].dnsmasq = bd.count;
 				push(xray_dns, { name: name, RL: { ...RL, domains: bd.keep, sites: bd.sites }, type: info.type });
@@ -2079,10 +2170,7 @@ export function build(model) {
 
 			block_domains.add_all(rule_domains);
 
-			sets.block4.add_all(ips4);
-			sets.block4.add_all(RL.geo4);
-			sets.block6.add_all(ips6);
-			sets.block6.add_all(RL.geo6);
+			subnets_later(sets.block4, sets.block6, RL, ips4, ips6);
 			break;
 
 		case 'interface':
@@ -2142,11 +2230,15 @@ export function build(model) {
 			if (kernel) {
 				tun_index++;
 
+				// Its subnets and domains only for nft.conf and dnsmasq.conf;
+				// the warnings of the domains now (geo_memo).
+				const kd = geo_memo(model, `kernel:${name}`, warn, (w) => kernel_domains(name, RL, model, w), (r) => null);
 				const t = {
 					name: name, index: tun_index, device: inf.device, v6: tv6,
-					ip4: [ ...ips4, ...RL.geo4 ], ip6: tv6 ? [ ...ips6, ...RL.geo6 ] : [],
-					domains: kernel_domains(name, RL, model, warn), src: dev
+					ip4: [], ip6: [], domains: [], src: dev
 				};
+
+				tunnel_later(t, RL, ips4, ips6, kd);
 
 				push(tunnels, t);
 				tinfo.mark = tline.mark = tun_mark(t.index);
@@ -2323,6 +2415,9 @@ export function build(model) {
 			model.ensure_geo();
 		if (model.ensure_lists)
 			model.ensure_lists();
+
+		for (let f in later)
+			f();
 	}
 	// The warnings of what a hit skips come with the entry.
 	const net_warns = [];
@@ -2344,6 +2439,7 @@ export function build(model) {
 			const toxray = r.type == 'proxy' || r.type == 'interface';
 
 			if (toxray) {
+				rl_subnets(model, r.RL);
 				px4.add_all(r.RL.ip4);
 				px4.add_all(r.RL.geo4);
 				px6.add_all(r.RL.ip6);

@@ -1603,6 +1603,69 @@ else
 	bad "net cache: $(find "$c/net-cache" -type f | tr '\n' ' ')"
 fi
 
+# What the xray config takes from the geo data is kept for the rest of the
+# model (geo-memo.json): a build that finds it does not need the geo data,
+# and with the net cache (same servers) or without it (a new server) its
+# files are what a build without either makes.
+cat > "$OUT/gm.json" <<'JSON'
+{ "settings": { "mode": "global", "default_section": "main", "interface": ["br-lan"] },
+  "dns": { "remote": ["https://1.1.1.1/dns-query"] },
+  "geo": { "sources": [
+      { "name": "site", "kind": "geosite", "enabled": true, "index": { "categories": { "ads": 4, "tun": 2 }, "copied": ["ads", "tun"] } },
+      { "name": "ip", "kind": "geoip", "enabled": true, "index": { "categories": { "ru": 3, "rev": 1 }, "copied": ["ru", "rev"] } } ],
+    "domains": { "site:ads": ["domain:ad1.test", "full:ad2.test", "keyword:adv", "domain:bad name"], "site:tun": ["domain:t1.test", "domain:t2.test"] },
+    "cidrs": { "ip:ru": { "v4": ["5.0.0.0/8", "77.88.0.0/16"], "v6": ["2a02:6b8::/32"] }, "ip:rev": { "v4": ["9.0.0.0/8"], "v6": [], "reverse": true } } },
+  "sections": [
+    { ".name": "main", "type": "proxy", "enabled": "1", "link": ["socks://1.2.3.4:1080#A"] },
+    { ".name": "ru", "type": "exclusion", "enabled": "1", "domain": ["ru.test"], "ip": ["geoip:ru", "geoip:rev"] },
+    { ".name": "ads", "type": "block", "enabled": "1", "domain": ["geosite:ads", "plain-ad.test", "regexp:^ad[0-9]+\\.test$"] },
+    { ".name": "awg", "type": "interface", "enabled": "1", "interface": "awg0", "domain": ["geosite:tun", "x.test"], "ip": ["geoip:ru"] } ],
+  "runtime": { "wan_dns": ["192.168.100.1"], "ipv6": false, "dnsmasq_nftset": true,
+    "ifaces": { "awg0": { "device": "awg0", "up": true, "v6": false } } } }
+JSON
+python3 - "$OUT/gm.json" "$OUT/gm2.json" <<'PY'
+import json, sys
+m = json.load(open(sys.argv[1]))
+m["sections"][0]["link"].append("socks://5.6.7.8:1080#B")
+json.dump(m, open(sys.argv[2], "w"))
+PY
+same_all() {
+	# $1 $2 output directories: the same files, but the time of the build
+	# and where nft.conf and dnsmasq.conf came from
+	for f in xray.json xray.key nft.conf dnsmasq.conf dns.xray dns.fallback tunnels overrides nodes.links.json; do
+		cmp -s "$1/$f" "$2/$f" || { echo "$f"; return 1; }
+	done
+	python3 - "$1" "$2" <<'PY' || return 1
+import json, sys
+def load(d, f):
+    j = json.load(open(d + "/" + f))
+    for k in ("generated", "net_cached"):
+        j.pop(k, None)
+    return j
+for f in ("nodes.json", "status.json"):
+    if load(sys.argv[1], f) != load(sys.argv[2], f):
+        print(f)
+        sys.exit(1)
+PY
+}
+for n in gm gm2; do
+	mkdir -p "$OUT/fresh-$n"
+	uc "$FILES/usr/share/mayhem/gen.uc" --model "$OUT/$n.json" --out "$OUT/fresh-$n" 2>/dev/null
+done
+c="$OUT/gm-cache"
+g1="$(netcache "$OUT/gm.json" "$c")"
+g2="$(netcache "$OUT/gm.json" "$c")"
+d2="$(same_all "$c" "$OUT/fresh-gm")"
+memo="$([ -s "$c/net-cache/geo-memo.json" ] && echo yes)"
+g3="$(netcache "$OUT/gm2.json" "$c")"
+d3="$(same_all "$c" "$OUT/fresh-gm2")"
+if [ "$g1 $g2 $g3" = "false true false" ] && [ -z "$d2" ] && [ -z "$d3" ] && [ "$memo" = yes ] &&
+   grep -q 'are not valid domain names' "$c/status.json" && grep -q 'ip:ru\|5.0.0.0/8' "$c/nft.conf"; then
+	ok "geo memo: the same files as a build, from the net cache and without it"
+else
+	bad "geo memo: cached $g1 $g2 $g3, memo $memo, differs: $d2 / $d3"
+fi
+
 # The scheduler: downloads in the background, the checks keep their pace.
 if out="$(sh "$ROOT/tests/scheduler.sh" 2>&1)"; then
 	ok "scheduler: the checks go on while a download runs"

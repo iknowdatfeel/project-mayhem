@@ -132,9 +132,59 @@ function cache_put(net) {
 		fs.unlink(tmp);
 }
 
+// What the xray config takes from the geo data (mayhem.build geo_memo),
+// kept while everything but the servers stays the same (the base of the
+// cache): a reload whose nft.conf and dnsmasq.conf come from the cache does
+// not read the geo data at all. One file, replaced as a whole; written only
+// by a build that writes its files.
+const MEMO = `${CACHE}/geo-memo.json`;
+
+function memo_open(base) {
+	let m = null;
+
+	try {
+		m = json(fs.readfile(MEMO) ?? 'null');
+	}
+	catch (e) {
+		m = null;
+	}
+
+	const entries = (m?.base == base && type(m?.entries) == 'object') ? m.entries : {};
+	let changed = false;
+
+	return {
+		get: function(id) {
+			return entries[id];
+		},
+		put: function(id, v) {
+			entries[id] = v;
+			changed = true;
+		},
+		save: function() {
+			if (!changed)
+				return;
+
+			const tmp = `${MEMO}.${trim(split(fs.readfile('/proc/self/stat') ?? '', ' ')[0] ?? '')}`;
+
+			fs.mkdir(opts.out, 0700);
+			fs.mkdir(CACHE, 0700);
+
+			if (fs.writefile(tmp, sprintf('%J', { base: base, entries: entries })) == null || !fs.rename(tmp, MEMO))
+				fs.unlink(tmp);
+		}
+	};
+}
+
 // With --model (the tests) the cache is used only when asked.
-if (!opts.model || getenv('MAYHEM_NET_CACHE') == '1')
-	model.net_cache = { base: net_base(model), get: cache_get };
+if (!opts.model || getenv('MAYHEM_NET_CACHE') == '1') {
+	const base = net_base(model);
+
+	model.net_cache = { base: base, get: cache_get };
+
+	// Not for --warm: it builds other choices with geo data of its own.
+	if (!opts.warm)
+		model.net_cache.memo = memo_open(base);
+}
 
 // --warm: the other choices of the server list, a tunnel or a proxy for the
 // rest of the traffic, built once for the cache. Nothing else is written.
@@ -177,10 +227,13 @@ const res = build(model);
 if (res.ok && !opts.check && !opts.print) {
 	cache_put(res.net);
 
+	if (model.net_cache?.memo)
+		model.net_cache.memo.save();
+
 	// Slots of tunnels that are gone (deleted, renamed): each holds whole
-	// nft and dnsmasq files, in RAM. Kept: "x" and the tunnels the sections
-	// name now.
-	const keep = { 'x.json': true };
+	// nft and dnsmasq files, in RAM. Kept: "x", the memo of the geo data and
+	// the tunnels the sections name now.
+	const keep = { 'x.json': true, 'geo-memo.json': true };
 
 	for (let n, i in model.runtime?.ifaces ?? {})
 		keep[`k-${replace(i?.device ?? n, /[^A-Za-z0-9_.@-]/g, '_')}.json`] = true;
