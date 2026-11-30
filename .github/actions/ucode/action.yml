@@ -19,12 +19,17 @@ runs:
           /usr/local/lib/libuci.so*
         # the releases are in the key: one job's cache of 24.10 alone must
         # not stand for another's 24.10, 25.12 and master
-        key: ucode-build-${{ runner.os }}-${{ hashFiles('tests/build-ucode.sh') }}-${{ inputs.releases }}-v2
+        key: ucode-build-${{ runner.os }}-${{ hashFiles('tests/build-ucode.sh') }}-${{ inputs.releases }}-v3
     - name: Build ucode
       if: steps.cache.outputs.cache-hit != 'true'
       shell: bash
       run: |
-        git clone --depth 1 https://github.com/openwrt/libubox.git /tmp/libubox
+        # libubox of 3 November 2026: since 27 November it installs
+        # libubox.pc from the source directory but writes it into the build
+        # directory, and a build apart from the sources stops there.
+        git init -q /tmp/libubox
+        git -C /tmp/libubox fetch -q --depth 1 https://github.com/openwrt/libubox.git a396f38a8568a1d670c240465cd8d24fdfdf6463
+        git -C /tmp/libubox checkout -q FETCH_HEAD
         cmake -S /tmp/libubox -B /tmp/libubox/build -DBUILD_LUA=OFF -DBUILD_EXAMPLES=OFF
         sudo cmake --build /tmp/libubox/build --target install -j4
         git clone --depth 1 https://github.com/openwrt/uci.git /tmp/uci

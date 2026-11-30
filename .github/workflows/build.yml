@@ -89,11 +89,16 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      # As OpenWrt runs its rootfs images in its own CI (the image names
+      # the architecture mips_24kc, which docker does not pick by itself).
       - name: QEMU for other architectures
-        run: sudo apt-get update && sudo apt-get install -y qemu-user-static binfmt-support
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y qemu-user-binfmt
+          sudo systemctl restart systemd-binfmt
       - name: ucode of OpenWrt 24.10 for mips_24kc, the tests
         run: |
-          docker run --rm -v "$PWD:/src" -w /src openwrt/rootfs:mips_24kc-24.10.8 /bin/sh -c '
+          docker run --rm --platform linux/mips_24kc -v "$PWD:/src" -w /src openwrt/rootfs:mips_24kc-24.10.8 /bin/sh -c '
             set -e
             mkdir -p /var/lock
             opkg update >/dev/null
