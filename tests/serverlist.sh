@@ -201,7 +201,7 @@ obs() {
 	printf '{"%s":{"alive":%s,"delay":%s,"health_ping":{"all":%d}},"%s":{"alive":%s,"delay":%s,"health_ping":{"all":%d}},"%s":{"alive":%s,"delay":%s,"health_ping":{"all":%d}},"%s":{"alive":true,"delay":200,"health_ping":{"all":%d}}}' \
 		"$A" "$1" 300 "$round" "$B" "$2" 100 "$round" "$C" "$3" 150 "$round" "$K2" "$round" > "$T/obs.json"
 }
-fb() { PATH="$T/bin:$PATH" STUB="$T" MAYHEM_RUN_DIR="$R" MAYHEM_XRAY_BIN="$T/bin/xray" uc "$FILES/usr/share/mayhem/fallback.uc"; }
+fb() { PATH="$T/bin:$PATH" STUB="$T" MAYHEM_CHECK_CURL=1 MAYHEM_RUN_DIR="$R" MAYHEM_XRAY_BIN="$T/bin/xray" uc "$FILES/usr/share/mayhem/fallback.uc"; }
 
 : > "$T/dead"
 obs true true false
@@ -249,7 +249,7 @@ EOF2
 echo '{}' > "$T/obs.json"
 printf 'n-1\nn-2\nn-3\nn-4\nn-5\n' > "$T/dead"
 : > "$T/xray.log"
-fb2() { PATH="$T/bin:$PATH" STUB="$T" MAYHEM_RUN_DIR="$R2" MAYHEM_XRAY_BIN="$T/bin/xray" uc "$FILES/usr/share/mayhem/fallback.uc"; }
+fb2() { PATH="$T/bin:$PATH" STUB="$T" MAYHEM_CHECK_CURL=1 MAYHEM_RUN_DIR="$R2" MAYHEM_XRAY_BIN="$T/bin/xray" uc "$FILES/usr/share/mayhem/fallback.uc"; }
 sel2() { uc -e "print(json(require('fs').readfile('$R2/nodes.json')).sections.ch.selected)"; }
 fb2
 first2="$(sel2) $(grep -c 'bal-ch' "$T/xray.log")"

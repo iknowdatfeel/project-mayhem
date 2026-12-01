@@ -152,7 +152,7 @@ NFT
 net_up
 if [ "$(cat "$T/run/nft.how")" = delta ] && has direct4 9.9.9.9 && ! nft list set inet mayhem tun_b_d4 >/dev/null 2>&1 &&
    has tun_a_d4 1.1.1.1 && has tun_a_d6 2001:db8::1 && has oth_d4 4.4.4.4 &&
-   nft list set inet mayhem tun_a_d6 | grep -q 'flags timeout'; then
+   nft list set inet mayhem tun_a_d6 | grep -q 'timeout 1h'; then
 	ok "in place: changed and new sets anew, a gone one deleted, the others kept"
 else
 	bad "in place: $(cat "$T/run/nft.how") / $(nft list ruleset | head -c 600)"
