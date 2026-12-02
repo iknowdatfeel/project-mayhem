@@ -1,7 +1,8 @@
 #!/bin/sh
-# The package's prerm and postrm from mayhem/Makefile with stand-ins: an
-# update through opkg (PKG_UPGRADE=1) neither disables the service nor
-# removes anything; a removal does both, as before.
+# The package's prerm, postrm and postinst from mayhem/Makefile with
+# stand-ins: an update through opkg (PKG_UPGRADE=1) neither disables the
+# service nor removes anything; a removal does both, as before; an install or
+# an update installs the pinned xray in the background.
 #   tests/pkgscripts.sh
 
 set -u
@@ -92,6 +93,35 @@ if grep -q '^sysctl -w net.ipv4.tcp_congestion_control=reno$' "$T/calls"; then
 	ok "postrm on removal: the saved TCP congestion control comes back"
 else
 	bad "postrm on removal with a saved choice: $(tr '\n' '|' < "$T/calls")"
+fi
+
+# postinst (apk and opkg, an install or an update): the pinned xray is
+# installed in the background once the package manager is done; not into
+# an image being built (IPKG_INSTROOT).
+sed -n '/^define Package\/mayhem\/postinst$/,/^endef$/p' "$ROOT/mayhem/Makefile" | sed '1d;$d' |
+	sed -e 's/\$\$/$/g' -e "s|/usr/bin/mayhem|$T/bin/mayhem|g" > "$T/postinst"
+# shellcheck disable=SC2016
+printf '#!/bin/sh\necho "mayhem $*" >> "%s/calls"\necho "Installed: Xray 26.11.9"\n' "$T" > "$T/bin/mayhem"
+# shellcheck disable=SC2016
+printf '#!/bin/sh\ncat >> "%s/log"\n' "$T" > "$T/bin/logger"
+printf '#!/bin/sh\nexit 1\n' > "$T/bin/pidof"
+chmod +x "$T/bin/mayhem" "$T/bin/logger" "$T/bin/pidof"
+: > "$T/calls"
+IPKG_INSTROOT="$T/root" PATH="$T/bin:$PATH" sh "$T/postinst" >/dev/null 2>&1
+sleep 1
+if [ ! -s "$T/calls" ]; then
+	ok "postinst into an image: no xray install"
+else
+	bad "postinst into an image: $(tr '\n' '|' < "$T/calls")"
+fi
+env -u IPKG_INSTROOT PATH="$T/bin:$PATH" sh "$T/postinst" >/dev/null 2>&1
+rc=$?
+i=0
+while [ ! -s "$T/log" ] && [ "$i" -lt 20 ]; do sleep 0.2; i=$((i + 1)); done
+if [ "$rc" = 0 ] && grep -q '^mayhem xray-install$' "$T/calls" && grep -q 'Installed: Xray' "$T/log"; then
+	ok "postinst: the pinned xray installed in the background, its words in the log"
+else
+	bad "postinst: rc $rc, calls $(tr '\n' '|' < "$T/calls"), log $(cat "$T/log" 2>/dev/null)"
 fi
 
 /bin/rm -rf "$T"

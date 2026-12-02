@@ -49,6 +49,25 @@ define Package/mayhem/install
 	$(SED) 's/__MAYHEM_VERSION__/$(PKG_VERSION)/' $(1)/usr/share/mayhem/const.sh
 endef
 
+# The xray this version pins, also when the package is installed or updated
+# by apk or opkg directly (the installer and "mayhem self-update" run it as
+# well; the lock of xray-install makes them one install, the second finds the
+# version in place). In the background, in a session of its own: the
+# download takes a while, and it waits until the package manager is done
+# (xray-install may restart the service). Its words go to the system log.
+define Package/mayhem/postinst
+#!/bin/sh
+[ -n "$${IPKG_INSTROOT}" ] && exit 0
+job='i=0; while pidof apk opkg >/dev/null 2>&1 && [ $$i -lt 600 ]; do sleep 2; i=$$((i + 2)); done
+/usr/bin/mayhem xray-install 2>&1 | logger -t mayhem'
+if command -v setsid >/dev/null 2>&1; then
+	setsid sh -c "$$job" </dev/null >/dev/null 2>&1 &
+else
+	( sh -c "$$job" </dev/null >/dev/null 2>&1 & )
+fi
+exit 0
+endef
+
 define Package/mayhem/prerm
 #!/bin/sh
 [ -n "$${IPKG_INSTROOT}" ] && exit 0
