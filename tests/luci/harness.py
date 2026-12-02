@@ -858,6 +858,36 @@ def main():
                        for i in range(titles.count())):
                     raise RuntimeError('duplicate heading: ' + tab)
 
+            # No tab of the settings is wider than its window (a scroll bar
+            # sideways: the geo sources with long URLs). On a phone only told.
+            def sideways(tab):
+                pg.click('#mh-settings-tab-' + tab)
+                pg.wait_for_function("""t => { const p = document.querySelector('#mh-settings-' + t);
+                    return p && !p.hidden && !p.querySelector('.spinning'); }""", arg=tab, timeout=15000)
+                pg.wait_for_timeout(300)
+                return pg.eval_on_selector('.mh-sheet--settings .mh-sheet-body', """b => {
+                    const r = b.getBoundingClientRect().right;
+                    const out = Array.from(b.querySelectorAll('*')).filter(e => e.offsetParent !== null &&
+                        e.getBoundingClientRect().right > r + 1);
+                    return { side: b.scrollWidth - b.clientWidth, out: out.slice(-6).map(e => e.tagName.toLowerCase() +
+                        (typeof e.className === 'string' && e.className.trim() ? '.' + e.className.trim().split(/\\s+/).join('.') : '') +
+                        ' +' + Math.round(e.getBoundingClientRect().right - r)) };
+                }""")
+            for tab in expected:
+                got = sideways(tab)
+                if got['side'] > 1:
+                    raise RuntimeError('settings tab %s is wider than its window: %s' % (tab, got))
+            size = pg.viewport_size
+            pg.set_viewport_size({'width': 375, 'height': size['height']})
+            try:
+                for tab in expected:
+                    got = sideways(tab)
+                    if got['side'] > 1:
+                        print('note: at 375 px settings tab %s is wider than the screen: %s' % (tab, got))
+            finally:
+                pg.set_viewport_size(size)
+                pg.wait_for_timeout(300)
+
             pg.click('#mh-settings-tab-routing')
 
             spacing = pg.eval_on_selector_all('.mh-settings-tabrow', """rows => rows.map(row => {

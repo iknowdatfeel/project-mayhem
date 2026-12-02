@@ -46,7 +46,7 @@ const CSS = `
 .mh-keys .mh-key-actions > div { gap:4px; justify-content:flex-end; }
 .mh-keys .mh-key-actions > div > .btn { flex:0 0 auto; margin:0; }
 .mh-settings-tabs { display:flex; overflow:visible; gap:4px; border-bottom:1px solid var(--border-color-low, #ddd); margin-bottom:16px; }
-.mh-settings-tabrow { display:flex; flex-wrap:nowrap; justify-content:flex-start; gap:4px; }
+.mh-settings-tabrow { display:flex; flex-wrap:wrap; justify-content:flex-start; gap:4px; min-width:0; }
 .mh-settings-tabs [role=tab] { display:inline-flex; flex-shrink:0; white-space:nowrap; align-items:center; gap:6px; background:none; color:inherit; border:0; border-bottom:3px solid transparent; padding:6px 6px; cursor:pointer; }
 .mh-settings-tabs [aria-selected=true] { border-bottom-color:var(--primary-color-high, #37c); font-weight:bold; }
 `;

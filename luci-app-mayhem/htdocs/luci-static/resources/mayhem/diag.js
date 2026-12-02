@@ -445,7 +445,7 @@ const CSS = `
 .mh-drow > summary > b { flex:1 1 auto; }
 .mh-drow-items { display:grid; grid-row-gap:3px; padding:0 0 8px 28px; }
 .mh-item { display:grid; grid-template-columns:16px auto 1fr; grid-column-gap:8px; align-items:start; }
-.mh-item > b { white-space:nowrap; }
+.mh-item > b { overflow-wrap:anywhere; }
 .mh-item > div { word-break:break-word; }
 .mh-log { height:60vh; overflow:auto; white-space:pre-wrap; font-size:12px; }
 .mh-log-tools { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin:8px 0; }

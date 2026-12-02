@@ -39,6 +39,12 @@ const CSS = `
 .mh-sheet-body .cbi-map > h2 { display:none; }
 .mh-sheet-body .cbi-dropdown > ul > li { text-align:left; justify-content:flex-start; }
 .mh-sheet-body .cbi-dropdown[empty] > .more { flex-grow:1; text-align:left; align-items:flex-start; padding-left:.5em; }
+/* Nothing wider than the window: a long address (a URL, a key) breaks
+   anywhere instead of pushing its table or field past the edge (a scroll bar
+   sideways: the geo sources of the settings). */
+.mh-sheet-body table, .mh-sheet-body .table { max-width:100%; }
+.mh-sheet-body .td, .mh-sheet-body td, .mh-sheet-body .cbi-value-field, .mh-sheet-body .cbi-value-description { overflow-wrap:anywhere; }
+.mh-sheet-body input:not([type=checkbox]):not([type=radio]), .mh-sheet-body select, .mh-sheet-body textarea { max-width:100%; }
 .mh-sheet-notes { padding:10px 16px 0; }
 .mh-sheet-notes:empty { display:none; }
 .mh-sheet-foot { display:flex; justify-content:flex-end; flex-wrap:wrap; gap:6px; padding:10px 16px; border-top:1px solid var(--border-color-low, #ddd); }
@@ -222,12 +228,18 @@ function show(name, onclose) {
 			dom.content(body, node);
 			const dialog = overlay.querySelector('.mh-sheet--settings, .mh-sheet--fit');
 			if (dialog && name === 'settings') {
+				// The row of tabs in one line; a window narrower than it
+				// wraps them (measured unwrapped).
+				const row = body.querySelector('.mh-settings-tabrow');
 				const tabs = Array.from(body.querySelectorAll(
 					'.mh-settings-tabrow [role="tab"]'));
-				if (tabs.length) {
+				if (row && tabs.length) {
+					const keep = row.style.flexWrap;
+					row.style.flexWrap = 'nowrap';
 					const first = tabs[0].getBoundingClientRect();
 					const last = tabs[tabs.length - 1].getBoundingClientRect();
 					const width = Math.ceil(last.right - first.left + 34);
+					row.style.flexWrap = keep;
 					dialog.style.setProperty(
 						'--mh-settings-fit', width + 'px');
 				}
