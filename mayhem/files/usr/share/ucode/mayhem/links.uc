@@ -741,7 +741,7 @@ export function outbound_udp(ob) {
 		ob?.streamSettings?.network == 'kcp';
 };
 
-// Xray 26.10.31 infra/conf/xray.go requiresTransportSecurity uses Go's
+// Xray 26.10.31 infra/conf/xray.go (the same in 26.11.9) requiresTransportSecurity uses Go's
 // IsPrivate, IsLoopback and IsLinkLocalUnicast, not the geoip:private list.
 const PRIVATE_NETS = [
 	'10.0.0.0/8', '127.0.0.0/8', '169.254.0.0/16', '172.16.0.0/12', '192.168.0.0/16',

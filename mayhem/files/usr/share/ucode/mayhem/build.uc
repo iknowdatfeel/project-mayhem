@@ -2961,6 +2961,7 @@ export function build(model) {
 	// (mayhem_dns_catchup) restarts xray with it at the update hour.
 	const key = copy(xray);
 	// Xray v26.10.31 keeps XHTTP managers in globalDialerMap, keyed by
+	// (transport/internet/splithttp is the same in 26.11.9)
 	// MemoryStreamConfig pointers. Handler removal does not evict them.
 	// A transport change therefore requires a fresh process, not API swaps.
 	key.xhttp_transports = sort(filter(xray.outbounds, (ob) =>
