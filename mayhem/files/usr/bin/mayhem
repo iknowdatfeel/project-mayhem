@@ -121,8 +121,22 @@ fetch() {
 	fi
 }
 
+# One install at a time: the package's own (its postinst, in the background)
+# and the installer's may meet; the second one then finds the version in
+# place.
 cmd_xray_install() {
-	local ver="${1:-$MAYHEM_XRAY_VERSION}" asset bin url tmp="/tmp/mayhem-xray" sum want new
+	local rc
+
+	mayhem_lock xray 900 || return 1
+	xray_install "$@"
+	rc=$?
+	mayhem_unlock xray
+	return "$rc"
+}
+
+xray_install() {
+	local ver="${1:-$MAYHEM_XRAY_VERSION}" asset bin url tmp="${MAYHEM_XRAY_TMP:-/tmp/mayhem-xray}" sum want new
+	local init="${MAYHEM_INIT:-/etc/init.d/mayhem}"
 
 	ver="${ver#v}"
 
@@ -161,13 +175,25 @@ cmd_xray_install() {
 	mkdir -p "$(dirname "$MAYHEM_XRAY_BIN")"
 
 	# The new binary is written next to the installed one: room for it and
-	# 1 MB more, or the installed xray stays untouched.
-	local size avail need
+	# 1 MB more. Without that room, but with it once the installed one is
+	# gone, it takes the installed one's place (xray_swap); else the
+	# installed xray stays untouched.
+	local size avail need old_kb rc
 	size="$(unzip -l "$tmp/xray.zip" "$bin" 2>/dev/null | awk -v b="$bin" '$NF == b { print $1; exit }')"
 	avail="$(df -k "$(dirname "$MAYHEM_XRAY_BIN")" 2>/dev/null | awk 'NR > 1 && $4 ~ /^[0-9]+$/ { a = $4 } END { print a }')"
 	if [ -n "$size" ] && [ -n "$avail" ]; then
 		need=$(( (size + 1048576 + 1023) / 1024 ))
 		if [ "$avail" -lt "$need" ]; then
+			old_kb=0
+			[ -f "$MAYHEM_XRAY_BIN" ] && old_kb=$(( ($(wc -c < "$MAYHEM_XRAY_BIN") + 1023) / 1024 ))
+
+			if [ "$old_kb" -gt 0 ] && [ $((avail + old_kb)) -ge "$need" ]; then
+				xray_swap "$tmp" "$bin" "$init"
+				rc=$?
+				rm -rf "$tmp"
+				return "$rc"
+			fi
+
 			echo "Not enough flash space: need $(( (need + 1023) / 1024 )) MB, have $(( avail / 1024 )) MB" >&2
 			rm -rf "$tmp"
 			return 1
@@ -194,8 +220,79 @@ cmd_xray_install() {
 	mv -f "$new" "$MAYHEM_XRAY_BIN"
 	echo "Installed: $("$MAYHEM_XRAY_BIN" version | head -n 1)"
 
-	/etc/init.d/mayhem running >/dev/null 2>&1 && /etc/init.d/mayhem restart
+	# (the lock's descriptor stays here, not with the service)
+	"$init" running >/dev/null 2>&1 && "$init" restart 9>&-
 	return 0
+}
+
+# The new xray in the place of the installed one, when the flash has no room
+# for both: unpacked into RAM and run there first; then Mayhem stops (a
+# running xray keeps its blocks on the flash until it exits), the installed
+# xray goes into RAM, the new one onto the flash, and the installed one comes
+# back when that fails. Mayhem starts again if it ran. $1 the directory in
+# RAM with the archive, $2 the binary in it, $3 the init script.
+xray_swap() {
+	local tmp="$1" bin="$2" init="$3" ram old_kb was=0 i=0
+
+	echo "Not enough flash space for two xray binaries: the new one replaces the installed one"
+
+	if ! unzip -p "$tmp/xray.zip" "$bin" > "$tmp/xray" || [ ! -s "$tmp/xray" ]; then
+		echo "Not enough RAM for the new xray, or a broken archive" >&2
+		return 1
+	fi
+
+	rm -f "$tmp/xray.zip"
+	chmod 0755 "$tmp/xray"
+
+	if ! "$tmp/xray" version >/dev/null 2>&1; then
+		echo "Downloaded xray does not run on this router" >&2
+		return 1
+	fi
+
+	# The installed one is kept in RAM until the new one is in place.
+	old_kb=$(( ($(wc -c < "$MAYHEM_XRAY_BIN") + 1023) / 1024 ))
+	ram="$(df -k "$tmp" 2>/dev/null | awk 'NR > 1 && $4 ~ /^[0-9]+$/ { a = $4 } END { print a }')"
+	if [ -n "$ram" ] && [ "$ram" -lt $((old_kb + 1024)) ]; then
+		echo "Not enough RAM to keep the installed xray while the new one is written: need $(( (old_kb + 1024 + 1023) / 1024 )) MB, have $(( ram / 1024 )) MB" >&2
+		return 1
+	fi
+
+	if "$init" running >/dev/null 2>&1; then
+		was=1
+		echo "Stopping Mayhem while xray is replaced..."
+		"$init" stop 9>&- >/dev/null 2>&1
+	fi
+
+	while pidof xray >/dev/null 2>&1 && [ "$i" -lt 15 ]; do
+		sleep 1
+		i=$((i + 1))
+	done
+
+	if pidof xray >/dev/null 2>&1; then
+		echo "xray did not stop, the installed one stays" >&2
+		[ "$was" = 1 ] && "$init" start 9>&- >/dev/null 2>&1
+		return 1
+	fi
+
+	if ! mv "$MAYHEM_XRAY_BIN" "$tmp/xray.old"; then
+		echo "Cannot move the installed xray out of the way, it stays" >&2
+		[ "$was" = 1 ] && "$init" start 9>&- >/dev/null 2>&1
+		return 1
+	fi
+
+	if cp "$tmp/xray" "$MAYHEM_XRAY_BIN.new" 2>/dev/null && chmod 0755 "$MAYHEM_XRAY_BIN.new" &&
+	   mv -f "$MAYHEM_XRAY_BIN.new" "$MAYHEM_XRAY_BIN"; then
+		echo "Installed: $("$MAYHEM_XRAY_BIN" version | head -n 1)"
+		i=0
+	else
+		rm -f "$MAYHEM_XRAY_BIN.new"
+		mv "$tmp/xray.old" "$MAYHEM_XRAY_BIN"
+		echo "Not enough flash space even in the place of the installed xray: the installed one is back" >&2
+		i=1
+	fi
+
+	[ "$was" = 1 ] && "$init" start 9>&- >/dev/null 2>&1
+	return "$i"
 }
 
 # --- packages ------------------------------------------------------------------
