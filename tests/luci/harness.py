@@ -272,6 +272,8 @@ def page(view):
     }
     html = ('<!DOCTYPE html><html><head><meta charset="utf-8">'
             '<link rel="stylesheet" href="/luci-static/bootstrap/cascade.css">'
+            # as the header of the theme: tables in a column on a phone
+            '<link rel="stylesheet" media="only screen and (max-device-width: 854px)" href="/luci-static/bootstrap/mobile.css">'
             '<script src="/luci-static/resources/cbi.js"></script></head>'
             '<body><header><ul class="nav" id="topmenu"></ul><div id="indicators"></div></header>'
             '<div id="maincontent" class="container"><div id="view"><div class="spinning">Loading view…</div></div></div>'
@@ -859,7 +861,8 @@ def main():
                     raise RuntimeError('duplicate heading: ' + tab)
 
             # No tab of the settings is wider than its window (a scroll bar
-            # sideways: the geo sources with long URLs). On a phone only told.
+            # sideways: the geo sources with long URLs). At 375 px (a phone:
+            # the screen is as wide, mobile.css applies) only told.
             def sideways(tab):
                 pg.click('#mh-settings-tab-' + tab)
                 pg.wait_for_function("""t => { const p = document.querySelector('#mh-settings-' + t);
