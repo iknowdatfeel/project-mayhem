@@ -566,37 +566,54 @@ def main():
                 shot(pg, 'tunnel_edit')
                 close_modal(pg)
 
-        def settings_tool(pg, tab):
-            pg.click('#mayhem-body .mh-navbtn >> nth=1')
-            pg.wait_for_selector('.mh-settings-tabs', timeout=15000)
-            pg.click('#mh-settings-tab-' + tab)
+        def diag_window(pg):
+            # the dashboard's button under Settings opens the diagnostics
+            if pg.locator('.mh-settings-tabs #mh-settings-tab-diagnostics').count():
+                raise RuntimeError('the diagnostics are still a tab of the settings')
+            pg.click('#mayhem-body .mh-diagbtn')
+            pg.wait_for_selector('.modal .mh-drow', timeout=5000)
+
+        def diag_back(pg):
+            # Back of a dialog opened from the diagnostics goes back to them
+            pg.locator('.modal').get_by_role('button', name=TRANSLATIONS.get('Back', 'Back'), exact=True).click()
+            pg.wait_for_selector('.modal .mh-drow', timeout=5000)
+
+        def diag_close(pg):
+            pg.locator('.modal').get_by_role('button', name=TRANSLATIONS.get('Back', 'Back'), exact=True).click()
+            pg.wait_for_function("!document.body.classList.contains('modal-overlay-active')")
 
         def run_diag(pg):
-            settings_tool(pg, 'diagnostics')
-            pg.wait_for_selector('#mh-settings-diagnostics .mh-drow', timeout=5000)
-            pg.wait_for_function("!document.querySelector('#mh-settings-diagnostics .mh-busy')", timeout=90000)
-            if not pg.query_selector('#mh-settings-diagnostics .mh-drow-items .mh-item'):
+            diag_window(pg)
+            pg.wait_for_function("!document.querySelector('.modal .mh-busy')", timeout=90000)
+            if not pg.query_selector('.modal .mh-drow-items .mh-item'):
                 raise RuntimeError('no check results')
-            tunnels = pg.locator('#mh-settings-diagnostics [data-group="tunnels"]')
+            if TRANSLATIONS:
+                # the router's English is translated: no check of the
+                # fixture is left in English
+                english = ['Routing', 'Other proxy clients', 'Configuration', 'Version', 'Memory', 'Ports', 'Policy routing',
+                    'Queries through xray', 'Clock', 'traffic is redirected to xray', 'xray is not running', 'none running',
+                    'no errors or warnings', 'installed', 'no Mayhem table', 'no rule', 'running', 'not running', 'set', 'no answer']
+                left = pg.eval_on_selector_all('.modal .mh-item > b, .modal .mh-item > div',
+                    '(es, words) => es.map(e => e.textContent.trim()).filter(t => words.includes(t))', english)
+                if left:
+                    raise RuntimeError('diagnostics not translated: %s' % left)
+            tunnels = pg.locator('.modal [data-group="tunnels"]')
             if tunnels.count() != 1 or 'awg0' not in tunnels.inner_text() or not tunnels.locator('.mh-item').count():
                 raise RuntimeError('configured tunnel has no diagnostic details')
             checks = call('luci.mayhem', 'diagnose', {'part': 'local'}).get('checks', [])
             if any(x.get('name') == 'DNS policy' for x in checks):
                 raise RuntimeError('removed DNS Policy diagnostic is still present')
-            if pg.locator('#mh-settings-diagnostics').get_by_role('button', name=TRANSLATIONS.get('Logs', 'Logs'), exact=True).count() != 1:
+            if pg.locator('.modal').get_by_role('button', name=TRANSLATIONS.get('Logs', 'Logs'), exact=True).count() != 1:
                 raise RuntimeError('Logs button is missing from Diagnostics')
             shot(pg, 'dashboard_diag')
-            pg.click('#mh-settings-diagnostics button:has-text("%s")' % TRANSLATIONS.get('Copy report', 'Copy report'))
-            pg.locator('.modal').get_by_role('button', name=TRANSLATIONS.get('Back', 'Back'), exact=True).wait_for(state='visible', timeout=5000)
-            pg.locator('.modal').get_by_role('button', name=TRANSLATIONS.get('Back', 'Back'), exact=True).click()
-            pg.wait_for_function("!document.body.classList.contains('modal-overlay-active')")
-            pg.wait_for_selector('#mh-settings-diagnostics', state='visible')
-            pg.click('.mh-sheet-close')
-            pg.wait_for_selector('.mh-sheet-overlay', state='detached', timeout=5000)
+            pg.click('.modal button:has-text("%s")' % TRANSLATIONS.get('Copy report', 'Copy report'))
+            pg.wait_for_selector('.modal textarea', timeout=5000)
+            diag_back(pg)
+            diag_close(pg)
 
         def logs_dialog(pg):
-            settings_tool(pg, 'diagnostics')
-            button = pg.locator('#mh-settings-diagnostics').get_by_role(
+            diag_window(pg)
+            button = pg.locator('.modal').get_by_role(
                 'button', name=TRANSLATIONS.get('Logs', 'Logs'), exact=True)
 
             button.click()
@@ -634,9 +651,7 @@ def main():
             back = lambda: pg.locator('.modal').get_by_role(
                 'button', name=TRANSLATIONS.get('Back', 'Back'), exact=True)
 
-            back().click()
-            pg.wait_for_function(
-                "!document.body.classList.contains('modal-overlay-active')")
+            diag_back(pg)
 
             with pg.expect_request(severity_request, timeout=10000):
                 button.click()
@@ -645,11 +660,8 @@ def main():
             if pg.input_value('.modal .mh-log-tools label select') != 'warning':
                 raise RuntimeError('saved log filter was not restored')
 
-            back().click()
-            pg.wait_for_function(
-                "!document.body.classList.contains('modal-overlay-active')")
-            pg.click('.mh-sheet-close')
-            pg.wait_for_selector('.mh-sheet-overlay', state='detached', timeout=5000)
+            diag_back(pg)
+            diag_close(pg)
 
         def backup_modal(pg):
             # the backup is in the settings, next to the reset
@@ -795,7 +807,7 @@ def main():
 
         def settings_tabs(pg):
             ids = pg.eval_on_selector_all('.mh-settings-tabs [role="tab"]', 'es => es.map(e => e.id)')
-            expected = ['routing', 'dns', 'geo', 'mux', 'connections', 'components', 'diagnostics', 'main']
+            expected = ['routing', 'dns', 'geo', 'mux', 'components', 'main']
             if ids != ['mh-settings-tab-' + name for name in expected]:
                 raise RuntimeError('settings tabs have the wrong order: %s' % ids)
             rows = pg.eval_on_selector_all('.mh-settings-tabs [role="tab"]',
@@ -1027,8 +1039,11 @@ def main():
                 pg.wait_for_selector('#mayhem-body .mh-tile', timeout=15000)
 
         def conns_modal(pg):
-            # the connections of the fixture (run.sh): names, servers, counts
-            settings_tool(pg, 'connections')
+            # the connections of the fixture (run.sh): names, servers, counts,
+            # from the dashboard's button under Diagnostics
+            if pg.locator('.mh-settings-tabs #mh-settings-tab-connections').count():
+                raise RuntimeError('the connections are still a tab of the settings')
+            pg.click('#mayhem-body .mh-connsbtn')
             pg.wait_for_selector('#mh-conns table', timeout=8000)
             heads = pg.eval_on_selector_all('#mh-conns th', 'es => es.map(e => e.textContent)')
             if len(heads) != 6:
@@ -1058,8 +1073,13 @@ def main():
             pg.wait_for_timeout(3500)
             if calls.count('luci.mayhem.connections') == n:
                 raise RuntimeError('the connections are not asked again once the tab is visible')
-            pg.click('.mh-sheet-close')
-            pg.wait_for_selector('.mh-sheet-overlay', state='detached', timeout=5000)
+            # closing the window tells the router to stop the log at once
+            n = calls.count('luci.mayhem.connections')
+            pg.locator('.modal').get_by_role('button', name=TRANSLATIONS.get('Back', 'Back'), exact=True).click()
+            pg.wait_for_function("!document.body.classList.contains('modal-overlay-active')")
+            pg.wait_for_timeout(500)
+            if calls.count('luci.mayhem.connections') == n:
+                raise RuntimeError('closing the connections did not stop the log')
 
         def add_section(pg, no_subs=False):
             # the dialog of a new section opens, also on a router without

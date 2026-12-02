@@ -18,7 +18,8 @@ return baseclass.extend({
 		o = s.option(form.Flag, 'mux', _('Mux for VLESS'),
 			_('Several connections share one connection to the server. Applies to every VLESS server; with XTLS Vision only UDP is multiplexed.'));
 
-		o = s.option(form.Value, 'mux_concurrency', _('Mux concurrency (TCP)'));
+		o = s.option(form.Value, 'mux_concurrency', _('Mux concurrency (TCP)'),
+			_('Xray 26.11 takes at least 128: a smaller number works as 128.'));
 		o.datatype = 'range(1,1024)';
 		o.placeholder = '8';
 		o.depends('mux', '1');

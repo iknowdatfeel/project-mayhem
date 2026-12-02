@@ -10,7 +10,6 @@
 "require mayhem.page.sections as routing";
 "require mayhem.page.mux as mux";
 "require mayhem.page.components as components";
-"require mayhem.dash.conns as conns";
 
 // text, never markup, from a string child (see mayhem.common)
 const E = mh.E;
@@ -113,7 +112,6 @@ return baseclass.extend({
   render() {
     this.unload();
     const root = (this.root = E("div", { class: "mh-settings" }));
-    let diagnosed = false;
     let routingPromise = null;
     const getRoutingData = () => {
       if (!routingPromise)
@@ -138,27 +136,9 @@ return baseclass.extend({
       ],
       ["mux", _("Multiplexing"), () => mux.load().then(() => mux.render())],
       [
-        "connections",
-        _("Active connections"),
-        () => conns.content(),
-        () => conns.start(),
-        () => conns.stop(),
-      ],
-      [
         "components",
         _("Component updates"),
         () => components.load().then((data) => components.render(data)),
-      ],
-      [
-        "diagnostics",
-        _("Diagnostics"),
-        () => diag.diagnosticContent(),
-        () => {
-          if (!diagnosed) {
-            diagnosed = true;
-            diag.run();
-          } else diag.drawList();
-        },
       ],
       ["main", _("Advanced"), () => this.renderMain()],
     ];
@@ -168,8 +148,6 @@ return baseclass.extend({
       geo: "globe",
       mux: "zap",
       components: "package",
-      connections: "activity",
-      diagnostics: "search",
       main: "settings",
     };
     const bar = E("div", {

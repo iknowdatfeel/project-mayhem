@@ -1,16 +1,72 @@
 msgid ""
 msgstr "Content-Type: text/plain; charset=UTF-8"
 
+#: htdocs/luci-static/resources/mayhem/diag.js
+msgid "\"%s\" is not a device (MAC, address or subnet), skipped"
+msgstr ""
+
 #: htdocs/luci-static/resources/mayhem/page/sections.js
 msgid "\"%s\" is not a domain, an IP address or a rule"
+msgstr ""
+
+#: htdocs/luci-static/resources/mayhem/diag.js
+msgid "\"%s\" is not a port or a range of ports, skipped"
+msgstr ""
+
+#: htdocs/luci-static/resources/mayhem/diag.js
+msgid "\"%s\" is not a proxy server"
+msgstr ""
+
+#: htdocs/luci-static/resources/mayhem/diag.js
+msgid "\"%s\": %s is not supported by Xray"
+msgstr ""
+
+#: htdocs/luci-static/resources/mayhem/diag.js
+msgid "\"%s\": DNS over TLS is not supported by Xray, use https:// (DoH) or quic:// (DoQ)"
+msgstr ""
+
+#: htdocs/luci-static/resources/mayhem/diag.js
+msgid "\"%s\": use geoip:category or geoip:source:category"
+msgstr ""
+
+#: htdocs/luci-static/resources/mayhem/diag.js
+msgid "\"%s\": use geosite:category or geosite:source:category"
+msgstr ""
+
+#: htdocs/luci-static/resources/mayhem/diag.js
+msgid "%d MiB in use, soft limit %d MiB"
 msgstr ""
 
 #: htdocs/luci-static/resources/mayhem/common.js
 msgid "%d d ago"
 msgstr ""
 
+#: htdocs/luci-static/resources/mayhem/diag.js
+msgid "%d domains are too many for dnsmasq (at most %d): %s"
+msgstr ""
+
+#: htdocs/luci-static/resources/mayhem/diag.js
+msgid "%d h %d min"
+msgstr ""
+
 #: htdocs/luci-static/resources/mayhem/common.js
 msgid "%d h ago"
+msgstr ""
+
+#: htdocs/luci-static/resources/mayhem/diag.js
+msgid "%d keyword/regexp Direct rules need running Xray"
+msgstr ""
+
+#: htdocs/luci-static/resources/mayhem/diag.js
+msgid "%d keyword/regexp rules cannot be spelled out for dnsmasq: %s"
+msgstr ""
+
+#: htdocs/luci-static/resources/mayhem/diag.js
+msgid "%d keyword/regexp rules work through xray only"
+msgstr ""
+
+#: htdocs/luci-static/resources/mayhem/diag.js
+msgid "%d min %d s"
 msgstr ""
 
 #: htdocs/luci-static/resources/mayhem/common.js
@@ -22,19 +78,71 @@ msgid "%d ms"
 msgstr ""
 
 #: htdocs/luci-static/resources/mayhem/diag.js
+msgid "%d names of %s are not valid domain names, skipped"
+msgstr ""
+
+#: htdocs/luci-static/resources/mayhem/diag.js
+msgid "%d names, dnsmasq takes at most %d"
+msgstr ""
+
+#: htdocs/luci-static/resources/mayhem/diag.js
+msgid "%d s"
+msgstr ""
+
+#: htdocs/luci-static/resources/mayhem/diag.js
 msgid "%d servers"
+msgstr ""
+
+#: htdocs/luci-static/resources/mayhem/diag.js
+msgid "%d servers, only the first %d are used"
+msgstr ""
+
+#: htdocs/luci-static/resources/mayhem/diag.js
+msgid "%s (FakeDNS is on, a 198.18.x.x address was expected: the device may use another DNS)"
 msgstr ""
 
 #: htdocs/luci-static/resources/view/mayhem/dashboard.js
 msgid "%s MB/s"
 msgstr ""
 
+#: htdocs/luci-static/resources/mayhem/diag.js
+msgid "%s cannot be spelled out for dnsmasq: %s"
+msgstr ""
+
 #: htdocs/luci-static/resources/mayhem/page/sections.js
 msgid "%s does not answer over DoQ"
 msgstr ""
 
+#: htdocs/luci-static/resources/mayhem/diag.js
+msgid "%s has %d domains, too many for dnsmasq: %s"
+msgstr ""
+
+#: htdocs/luci-static/resources/mayhem/diag.js
+msgid "%s has %d rules, xray may need a lot of memory for it"
+msgstr ""
+
+#: htdocs/luci-static/resources/mayhem/diag.js
+msgid "%s has no subnets the kernel could match, it only works in global mode"
+msgstr ""
+
+#: htdocs/luci-static/resources/mayhem/diag.js
+msgid "%s in section \"%s\""
+msgstr ""
+
+#: htdocs/luci-static/resources/mayhem/diag.js
+msgid "%s in section \"%s\" (%s rules, more than dnsmasq takes)"
+msgstr ""
+
 #: htdocs/luci-static/resources/mayhem/page/sections.js
 msgid "%s is an address: it goes into the field below"
+msgstr ""
+
+#: htdocs/luci-static/resources/mayhem/diag.js
+msgid "%s is not downloaded yet, it starts working after the next geo update"
+msgstr ""
+
+#: htdocs/luci-static/resources/mayhem/diag.js
+msgid "%s needs running Xray; its Direct DNS cannot bypass it"
 msgstr ""
 
 #: htdocs/luci-static/resources/view/mayhem/dashboard.js
@@ -49,12 +157,36 @@ msgstr ""
 msgid "%s with the code of xray"
 msgstr ""
 
+#: htdocs/luci-static/resources/mayhem/diag.js
+msgid "%s works through xray only"
+msgstr ""
+
+#: htdocs/luci-static/resources/mayhem/diag.js
+msgid "%s, %d ms"
+msgstr ""
+
+#: htdocs/luci-static/resources/mayhem/diag.js
+msgid "%s, skipped"
+msgstr ""
+
 #: htdocs/luci-static/resources/mayhem/page/components.js
 msgid "%s, up to date"
 msgstr ""
 
+#: htdocs/luci-static/resources/mayhem/diag.js
+msgid "%s: %s; skipped"
+msgstr ""
+
+#: htdocs/luci-static/resources/mayhem/diag.js
+msgid "%s: invalid regular expression \"%s\", ignored"
+msgstr ""
+
 #: htdocs/luci-static/resources/mayhem/dash/chain.js
 msgid "%s: the whole subscription"
+msgstr ""
+
+#: htdocs/luci-static/resources/mayhem/diag.js
+msgid "%s; section skipped"
 msgstr ""
 
 #: htdocs/luci-static/resources/mayhem/diag.js
@@ -185,6 +317,10 @@ msgstr ""
 msgid "All levels"
 msgstr ""
 
+#: htdocs/luci-static/resources/mayhem/diag.js
+msgid "All of them: dnsmasq cannot match %s"
+msgstr ""
+
 #: htdocs/luci-static/resources/view/mayhem/dashboard.js
 msgid "All traffic goes direct."
 msgstr ""
@@ -293,8 +429,28 @@ msgstr ""
 msgid "Bypass ports"
 msgstr ""
 
+#: htdocs/luci-static/resources/mayhem/diag.js
+msgid "Bypassing VPN server domains in the kernel needs dnsmasq-full (nftset support)"
+msgstr ""
+
 #: htdocs/luci-static/resources/mayhem/dash/chain.js
 msgid "Cancel"
+msgstr ""
+
+#: htdocs/luci-static/resources/mayhem/diag.js
+msgid "Cannot read %s: %s"
+msgstr ""
+
+#: htdocs/luci-static/resources/mayhem/diag.js
+msgid "Cannot run curl"
+msgstr ""
+
+#: htdocs/luci-static/resources/mayhem/diag.js
+msgid "Cannot save %s: %s"
+msgstr ""
+
+#: htdocs/luci-static/resources/mayhem/diag.js
+msgid "Cannot write %s: %s"
 msgstr ""
 
 #: htdocs/luci-static/resources/mayhem/page/sections.js
@@ -351,6 +507,10 @@ msgstr ""
 
 #: htdocs/luci-static/resources/mayhem/dash/chain.js
 msgid "Chosen by hand"
+msgstr ""
+
+#: htdocs/luci-static/resources/mayhem/diag.js
+msgid "Clash/mihomo YAML is not supported, ask for a plain or Xray JSON subscription"
 msgstr ""
 
 #: htdocs/luci-static/resources/mayhem/dash/conns.js
@@ -429,6 +589,10 @@ msgstr ""
 msgid "DNS servers"
 msgstr ""
 
+#: htdocs/luci-static/resources/mayhem/diag.js
+msgid "DNS: %s"
+msgstr ""
+
 #: htdocs/luci-static/resources/mayhem/page/sections.js
 msgid "Default outbound"
 msgstr ""
@@ -461,6 +625,10 @@ msgstr ""
 msgid "Device data"
 msgstr ""
 
+#: htdocs/luci-static/resources/mayhem/diag.js
+msgid "Device limit reached"
+msgstr ""
+
 #: htdocs/luci-static/resources/view/mayhem/dashboard.js
 msgid "Device limit reached: the provider does not accept this HWID"
 msgstr ""
@@ -471,6 +639,10 @@ msgstr ""
 
 #: htdocs/luci-static/resources/mayhem/page/sections.js
 msgid "Devices with their own DNS server (8.8.8.8 and others) get their answers from Mayhem as well."
+msgstr ""
+
+#: htdocs/luci-static/resources/mayhem/diag.js
+msgid "Devices without Mayhem: \"%s\" is not an address, subnet or MAC address, skipped"
 msgstr ""
 
 #: htdocs/luci-static/resources/mayhem/diag.js
@@ -485,12 +657,20 @@ msgstr ""
 msgid "Direct"
 msgstr ""
 
+#: htdocs/luci-static/resources/mayhem/diag.js
+msgid "Direct domains need dnsmasq-full to bypass stopped Xray; their DNS still goes direct"
+msgstr ""
+
 #: htdocs/luci-static/resources/mayhem/page/sections.js
 msgid "Direct traffic is resolved by the domestic DNS. Domains of proxy sections get addresses from Xray itself and are resolved by the proxy server; the remote DNS serves tunnel sections and the rest of the traffic when everything goes through the proxy. The main server and its fallbacks share one type: UDP, TCP, DoH or DoQ (Xray has no DNS over TLS; DoQ always goes direct)."
 msgstr ""
 
 #: htdocs/luci-static/resources/view/mayhem/dashboard.js
 msgid "Direct: the servers do not answer"
+msgstr ""
+
+#: htdocs/luci-static/resources/mayhem/diag.js
+msgid "Disabled in the settings"
 msgstr ""
 
 #: htdocs/luci-static/resources/view/mayhem/dashboard.js
@@ -517,8 +697,16 @@ msgstr ""
 msgid "Domains: %d, addresses: %d"
 msgstr ""
 
+#: htdocs/luci-static/resources/mayhem/diag.js
+msgid "Domestic DNS \"%s\" is skipped: only plain UDP servers (an address) work as the domestic DNS; DoH, TCP and DoQ are for the remote DNS"
+msgstr ""
+
 #: htdocs/luci-static/resources/mayhem/page/sections.js
 msgid "Domestic DNS servers"
+msgstr ""
+
+#: htdocs/luci-static/resources/mayhem/diag.js
+msgid "Domestic DNS: %s"
 msgstr ""
 
 #: htdocs/luci-static/resources/mayhem/tunnels.js
@@ -535,6 +723,10 @@ msgstr ""
 
 #: htdocs/luci-static/resources/view/mayhem/dashboard.js
 msgid "Down, traffic waits for it (KillSwitch)"
+msgstr ""
+
+#: htdocs/luci-static/resources/mayhem/diag.js
+msgid "Download failed"
 msgstr ""
 
 #: htdocs/luci-static/resources/mayhem/page/sections.js
@@ -837,7 +1029,7 @@ msgstr ""
 msgid "Installation"
 msgstr ""
 
-#: htdocs/luci-static/resources/mayhem/page/components.js
+#: htdocs/luci-static/resources/mayhem/diag.js
 msgid "Installed"
 msgstr ""
 
@@ -913,6 +1105,10 @@ msgstr ""
 msgid "Kernel mode"
 msgstr ""
 
+#: htdocs/luci-static/resources/mayhem/diag.js
+msgid "Kernel mode needs dnsmasq-full (nftset support): domains of tunnel sections go through xray until it is installed"
+msgstr ""
+
 #: htdocs/luci-static/resources/mayhem/page/sections.js
 msgid "Keys and subscriptions"
 msgstr ""
@@ -951,6 +1147,10 @@ msgstr ""
 
 #: htdocs/luci-static/resources/mayhem/diag.js
 msgid "List"
+msgstr ""
+
+#: htdocs/luci-static/resources/mayhem/diag.js
+msgid "Listening: %s"
 msgstr ""
 
 #: htdocs/luci-static/resources/mayhem/page/sections.js
@@ -995,6 +1195,10 @@ msgstr ""
 
 #: htdocs/luci-static/resources/view/mayhem/dashboard.js
 msgid "Mayhem cannot work like this"
+msgstr ""
+
+#: htdocs/luci-static/resources/mayhem/diag.js
+msgid "Mayhem diagnostics, %s"
 msgstr ""
 
 #: htdocs/luci-static/resources/mayhem/page/sections.js
@@ -1078,11 +1282,27 @@ msgid "Nftables and routing"
 msgstr ""
 
 #: htdocs/luci-static/resources/mayhem/diag.js
+msgid "No DNS servers received from the provider, using the public fallback"
+msgstr ""
+
+#: htdocs/luci-static/resources/mayhem/diag.js
+msgid "No Mayhem table"
+msgstr ""
+
+#: htdocs/luci-static/resources/mayhem/diag.js
+msgid "No URL"
+msgstr ""
+
+#: htdocs/luci-static/resources/mayhem/diag.js
 msgid "No active VPN server; the section may be using direct fallback"
 msgstr ""
 
-#: htdocs/luci-static/resources/view/mayhem/dashboard.js
+#: htdocs/luci-static/resources/mayhem/diag.js
 msgid "No answer"
+msgstr ""
+
+#: htdocs/luci-static/resources/mayhem/diag.js
+msgid "No answer from %s"
 msgstr ""
 
 #: htdocs/luci-static/resources/view/mayhem/dashboard.js
@@ -1094,7 +1314,19 @@ msgid "No connections yet."
 msgstr ""
 
 #: htdocs/luci-static/resources/mayhem/diag.js
+msgid "No device"
+msgstr ""
+
+#: htdocs/luci-static/resources/mayhem/diag.js
 msgid "No diagnostic result"
+msgstr ""
+
+#: htdocs/luci-static/resources/mayhem/diag.js
+msgid "No download route"
+msgstr ""
+
+#: htdocs/luci-static/resources/mayhem/diag.js
+msgid "No errors or warnings"
 msgstr ""
 
 #: htdocs/luci-static/resources/mayhem/diag.js
@@ -1111,6 +1343,10 @@ msgstr ""
 
 #: htdocs/luci-static/resources/mayhem/diag.js
 msgid "No messages yet."
+msgstr ""
+
+#: htdocs/luci-static/resources/mayhem/diag.js
+msgid "No rule"
 msgstr ""
 
 #: htdocs/luci-static/resources/mayhem/page/sections.js
@@ -1135,6 +1371,14 @@ msgstr ""
 
 #: htdocs/luci-static/resources/mayhem/tunnels.js
 msgid "No tunnels yet."
+msgstr ""
+
+#: htdocs/luci-static/resources/mayhem/diag.js
+msgid "None of %d servers could be read"
+msgstr ""
+
+#: htdocs/luci-static/resources/mayhem/diag.js
+msgid "None running"
 msgstr ""
 
 #: htdocs/luci-static/resources/mayhem/page/sections.js
@@ -1163,6 +1407,18 @@ msgstr ""
 
 #: htdocs/luci-static/resources/mayhem/page/components.js
 msgid "Not installed"
+msgstr ""
+
+#: htdocs/luci-static/resources/mayhem/diag.js
+msgid "Not installed: mayhem xray-install"
+msgstr ""
+
+#: htdocs/luci-static/resources/mayhem/diag.js
+msgid "Not listening: %s"
+msgstr ""
+
+#: htdocs/luci-static/resources/mayhem/diag.js
+msgid "Not running"
 msgstr ""
 
 #: htdocs/luci-static/resources/mayhem/page/components.js
@@ -1233,6 +1489,10 @@ msgstr ""
 msgid "Only matters in global mode: domains get addresses from 198.18.0.0/15 (without it, they are recognized by their TLS name). By lists, Xray always does this. Cached fake addresses stop working while Mayhem is stopped."
 msgstr ""
 
+#: htdocs/luci-static/resources/mayhem/diag.js
+msgid "Only the names of the rules (%d), the rest goes to the provider directly"
+msgstr ""
+
 #: htdocs/luci-static/resources/mayhem/tunnels.js
 msgid "Only to route chosen sites into this tunnel; to use it for all traffic, choose it on the dashboard instead."
 msgstr ""
@@ -1263,6 +1523,10 @@ msgstr ""
 
 #: htdocs/luci-static/resources/mayhem/page/sections.js
 msgid "Own file"
+msgstr ""
+
+#: htdocs/luci-static/resources/mayhem/diag.js
+msgid "Parallel DNS queries: the provider's DNS gets the names of proxied sites too (they are asked together); without that leak only when all traffic goes through the proxy without FakeDNS"
 msgstr ""
 
 #: htdocs/luci-static/resources/mayhem/page/sections.js
@@ -1345,8 +1609,16 @@ msgstr ""
 msgid "Proxy: through a server. Tunnel: into a network interface (AmneziaWG, WireGuard…). Direct: past the proxy. Block: the traffic is dropped."
 msgstr ""
 
+#: htdocs/luci-static/resources/mayhem/diag.js
+msgid "Queries through xray"
+msgstr ""
+
 #: htdocs/luci-static/resources/mayhem/page/sections.js
 msgid "Query strategy"
+msgstr ""
+
+#: htdocs/luci-static/resources/mayhem/diag.js
+msgid "REALITY link has no public key (pbk)"
 msgstr ""
 
 #: htdocs/luci-static/resources/mayhem/diag.js
@@ -1371,6 +1643,10 @@ msgstr ""
 
 #: htdocs/luci-static/resources/mayhem/page/sections.js
 msgid "Remote DNS via proxy"
+msgstr ""
+
+#: htdocs/luci-static/resources/mayhem/diag.js
+msgid "Remote DNS: %s"
 msgstr ""
 
 #: htdocs/luci-static/resources/mayhem/page/sections.js
@@ -1465,6 +1741,14 @@ msgstr ""
 msgid "Run again"
 msgstr ""
 
+#: htdocs/luci-static/resources/mayhem/diag.js
+msgid "Running"
+msgstr ""
+
+#: htdocs/luci-static/resources/mayhem/diag.js
+msgid "Running: %s"
+msgstr ""
+
 #: htdocs/luci-static/resources/mayhem/dash/chain.js
 msgid "Save"
 msgstr ""
@@ -1479,6 +1763,10 @@ msgstr ""
 
 #: htdocs/luci-static/resources/mayhem/page/sections.js
 msgid "Section"
+msgstr ""
+
+#: htdocs/luci-static/resources/mayhem/diag.js
+msgid "Section \"%s\": %s"
 msgstr ""
 
 #: htdocs/luci-static/resources/mayhem/page/sections.js
@@ -1509,6 +1797,10 @@ msgstr ""
 msgid "Server"
 msgstr ""
 
+#: htdocs/luci-static/resources/mayhem/diag.js
+msgid "Server \"%s\": xray refused it (%s); skipped"
+msgstr ""
+
 #: htdocs/luci-static/resources/view/mayhem/dashboard.js
 msgid "Server choice"
 msgstr ""
@@ -1519,6 +1811,10 @@ msgstr ""
 
 #: htdocs/luci-static/resources/view/mayhem/dashboard.js
 msgid "Server list \"%s\""
+msgstr ""
+
+#: htdocs/luci-static/resources/mayhem/diag.js
+msgid "Server list: %s"
 msgstr ""
 
 #: htdocs/luci-static/resources/mayhem/page/servers.js
@@ -1557,6 +1853,10 @@ msgstr ""
 msgid "Services"
 msgstr ""
 
+#: htdocs/luci-static/resources/mayhem/diag.js
+msgid "Set"
+msgstr ""
+
 #: htdocs/luci-static/resources/mayhem/sheet.js
 msgid "Settings"
 msgstr ""
@@ -1571,6 +1871,18 @@ msgstr ""
 
 #: htdocs/luci-static/resources/mayhem/page/mux.js
 msgid "Several connections share one connection to the server. Applies to every VLESS server; with XTLS Vision only UDP is multiplexed."
+msgstr ""
+
+#: htdocs/luci-static/resources/mayhem/diag.js
+msgid "Shadowsocks link has malformed credentials"
+msgstr ""
+
+#: htdocs/luci-static/resources/mayhem/diag.js
+msgid "Shadowsocks link is neither SIP002 nor legacy base64"
+msgstr ""
+
+#: htdocs/luci-static/resources/mayhem/diag.js
+msgid "Shadowsocks plugins (SIP003) are not supported by Xray"
 msgstr ""
 
 #: htdocs/luci-static/resources/mayhem/common.js
@@ -1621,6 +1933,14 @@ msgstr ""
 msgid "Subscription"
 msgstr ""
 
+#: htdocs/luci-static/resources/mayhem/diag.js
+msgid "Subscription \"%s\": selected server \"%s\" is gone, its first one is used"
+msgstr ""
+
+#: htdocs/luci-static/resources/mayhem/diag.js
+msgid "Subscription \"%s\": selected server \"%s\" is gone, its first one is used in the chain"
+msgstr ""
+
 #: htdocs/luci-static/resources/view/mayhem/dashboard.js
 msgid "Subscription %s: %s"
 msgstr ""
@@ -1645,6 +1965,10 @@ msgstr ""
 msgid "TCP ping"
 msgstr ""
 
+#: htdocs/luci-static/resources/mayhem/diag.js
+msgid "Table loaded, packets sent to xray: %d"
+msgstr ""
+
 #: htdocs/luci-static/resources/view/mayhem/dashboard.js
 msgid "Test latency"
 msgstr ""
@@ -1661,6 +1985,10 @@ msgstr ""
 msgid "The DNS of the DNS tab"
 msgstr ""
 
+#: htdocs/luci-static/resources/mayhem/diag.js
+msgid "The DNS server %s is in both the domestic and the remote lists: use different servers"
+msgstr ""
+
 #: htdocs/luci-static/resources/mayhem/page/sections.js
 msgid "The active server of the server list is the one chosen on the dashboard, now %s. A separate server is for domains that need a server of their own."
 msgstr ""
@@ -1669,12 +1997,24 @@ msgstr ""
 msgid "The active server of the server list is the one chosen on the dashboard. A separate server is for domains that need a server of their own."
 msgstr ""
 
+#: htdocs/luci-static/resources/mayhem/diag.js
+msgid "The address returns a web page, not a list"
+msgstr ""
+
+#: htdocs/luci-static/resources/mayhem/diag.js
+msgid "The address returns a web page, not a subscription: use a direct link to the file"
+msgstr ""
+
 #: htdocs/luci-static/resources/mayhem/dash/chain.js
 msgid "The chain is empty"
 msgstr ""
 
 #: htdocs/luci-static/resources/mayhem/dash/chain.js
 msgid "The chain of %s is empty"
+msgstr ""
+
+#: htdocs/luci-static/resources/mayhem/diag.js
+msgid "The clock is wrong: TLS connections will fail"
 msgstr ""
 
 #: htdocs/luci-static/resources/mayhem/page/sections.js
@@ -1687,6 +2027,10 @@ msgstr ""
 
 #: htdocs/luci-static/resources/mayhem/page/sections.js
 msgid "The fastest (automatic)"
+msgstr ""
+
+#: htdocs/luci-static/resources/mayhem/diag.js
+msgid "The file is empty or not a geo file"
 msgstr ""
 
 #: htdocs/luci-static/resources/mayhem/page/sections.js
@@ -1770,6 +2114,22 @@ msgid "The provider expects an HWID: turn on \"Send device data\""
 msgstr ""
 
 #: htdocs/luci-static/resources/mayhem/diag.js
+msgid "The response has no server links"
+msgstr ""
+
+#: htdocs/luci-static/resources/mayhem/diag.js
+msgid "The response is not JSON"
+msgstr ""
+
+#: htdocs/luci-static/resources/mayhem/diag.js
+msgid "The rest of the traffic goes into \"%s\" through xray until dnsmasq-full is installed"
+msgstr ""
+
+#: htdocs/luci-static/resources/mayhem/diag.js
+msgid "The rest of the traffic needs a server: add one or a subscription on the Server list page, or turn \"Global mode\" off"
+msgstr ""
+
+#: htdocs/luci-static/resources/mayhem/diag.js
 msgid "The router did not return a backup."
 msgstr ""
 
@@ -1785,6 +2145,10 @@ msgstr ""
 msgid "The router's own TCP connections (package updates, downloads, scripts) follow the same rules as the network's. Its UDP (time, DNS, WireGuard and AmneziaWG tunnels) goes direct as before."
 msgstr ""
 
+#: htdocs/luci-static/resources/mayhem/diag.js
+msgid "The rule for table %d is in place"
+msgstr ""
+
 #: htdocs/luci-static/resources/mayhem/page/sections.js
 msgid "The section name may only contain letters, digits and _"
 msgstr ""
@@ -1795,6 +2159,14 @@ msgstr ""
 
 #: htdocs/luci-static/resources/view/mayhem/dashboard.js
 msgid "The server key is deleted."
+msgstr ""
+
+#: htdocs/luci-static/resources/mayhem/diag.js
+msgid "The server list is empty: add a server or a subscription"
+msgstr ""
+
+#: htdocs/luci-static/resources/mayhem/diag.js
+msgid "The subscription is empty"
 msgstr ""
 
 #: htdocs/luci-static/resources/mayhem/page/servers.js
@@ -1857,12 +2229,20 @@ msgstr ""
 msgid "Through the active server; when that fails, direct."
 msgstr ""
 
+#: htdocs/luci-static/resources/mayhem/diag.js
+msgid "Too many Direct domains for dnsmasq; their DNS needs running Xray"
+msgstr ""
+
 #: htdocs/luci-static/resources/mayhem/dash/conns.js
 msgid "Traffic"
 msgstr ""
 
 #: htdocs/luci-static/resources/mayhem/page/sections.js
 msgid "Traffic and DNS of these devices are left alone, in any mode: for a work laptop with a VPN of its own, a game console and the like. An IP address, a subnet or a MAC address. Only addresses from 198.18.0.0/15 still go to Xray, which the router's DNS gives out for proxied sites."
+msgstr ""
+
+#: htdocs/luci-static/resources/mayhem/diag.js
+msgid "Traffic is redirected to xray"
 msgstr ""
 
 #: htdocs/luci-static/resources/view/mayhem/dashboard.js
@@ -1885,12 +2265,28 @@ msgstr ""
 msgid "Traffic waits for the VPN"
 msgstr ""
 
+#: htdocs/luci-static/resources/mayhem/diag.js
+msgid "Trojan link has no password"
+msgstr ""
+
+#: htdocs/luci-static/resources/mayhem/diag.js
+msgid "Trojan without TLS to a public address, xray refuses to start with it"
+msgstr ""
+
+#: htdocs/luci-static/resources/mayhem/diag.js
+msgid "Truncated data"
+msgstr ""
+
 #: htdocs/luci-static/resources/mayhem/page/sections.js
 msgid "Tunnel"
 msgstr ""
 
 #: htdocs/luci-static/resources/mayhem/tunnels.js
 msgid "Tunnel %s"
+msgstr ""
+
+#: htdocs/luci-static/resources/mayhem/diag.js
+msgid "Tunnel %s carries the rest of the traffic through xray; with dnsmasq-full it would go in the kernel and xray would need far less memory"
 msgstr ""
 
 #: htdocs/luci-static/resources/mayhem/tunnels.js
@@ -1907,6 +2303,10 @@ msgstr ""
 
 #: htdocs/luci-static/resources/mayhem/tunnels.js
 msgid "Tunnel %s is saved and reconnects."
+msgstr ""
+
+#: htdocs/luci-static/resources/mayhem/diag.js
+msgid "Tunnel %s: at most %d tunnels can work in kernel mode, it works through xray"
 msgstr ""
 
 #: htdocs/luci-static/resources/mayhem/tunnels.js
@@ -1955,6 +2355,10 @@ msgstr ""
 
 #: htdocs/luci-static/resources/mayhem/page/components.js
 msgid "Unknown"
+msgstr ""
+
+#: htdocs/luci-static/resources/mayhem/diag.js
+msgid "Unknown section"
 msgstr ""
 
 #: htdocs/luci-static/resources/mayhem/page/servers.js
@@ -2030,11 +2434,31 @@ msgid "User subnets"
 msgstr ""
 
 #: htdocs/luci-static/resources/mayhem/diag.js
+msgid "VLESS link has no user id"
+msgstr ""
+
+#: htdocs/luci-static/resources/mayhem/diag.js
+msgid "VLESS without TLS, Reality or encryption to a public address, xray refuses to start with it"
+msgstr ""
+
+#: htdocs/luci-static/resources/mayhem/diag.js
+msgid "VMess link is not base64 JSON"
+msgstr ""
+
+#: htdocs/luci-static/resources/mayhem/diag.js
+msgid "VMess link misses add/port/id"
+msgstr ""
+
+#: htdocs/luci-static/resources/mayhem/diag.js
 msgid "VPN failed; traffic goes direct"
 msgstr ""
 
 #: htdocs/luci-static/resources/mayhem/diag.js
 msgid "VPN failed; traffic waits for it"
+msgstr ""
+
+#: htdocs/luci-static/resources/mayhem/diag.js
+msgid "VPN server"
 msgstr ""
 
 #: htdocs/luci-static/resources/mayhem/diag.js
@@ -2059,6 +2483,22 @@ msgstr ""
 
 #: htdocs/luci-static/resources/mayhem/page/components.js
 msgid "When needed"
+msgstr ""
+
+#: htdocs/luci-static/resources/mayhem/diag.js
+msgid "WireGuard \"reserved\" must be three numbers 0-255"
+msgstr ""
+
+#: htdocs/luci-static/resources/mayhem/diag.js
+msgid "WireGuard link has no interface address"
+msgstr ""
+
+#: htdocs/luci-static/resources/mayhem/diag.js
+msgid "WireGuard link has no peer public key"
+msgstr ""
+
+#: htdocs/luci-static/resources/mayhem/diag.js
+msgid "WireGuard link has no private key"
 msgstr ""
 
 #: htdocs/luci-static/resources/mayhem/page/sections.js
@@ -2101,6 +2541,10 @@ msgstr ""
 msgid "XUDP concurrency"
 msgstr ""
 
+#: htdocs/luci-static/resources/mayhem/page/mux.js
+msgid "Xray 26.11 takes at least 128: a smaller number works as 128."
+msgstr ""
+
 #: htdocs/luci-static/resources/mayhem/page/components.js
 msgid "Xray and Mayhem are updated from their releases on GitHub. Updating restarts Xray, connections break for a moment."
 msgstr ""
@@ -2113,12 +2557,20 @@ msgstr ""
 msgid "Xray is not installed: run \"mayhem xray-install\""
 msgstr ""
 
+#: htdocs/luci-static/resources/mayhem/diag.js
+msgid "Xray is not running"
+msgstr ""
+
 #: htdocs/luci-static/resources/mayhem/page/sections.js
 msgid "Xray outbound JSON"
 msgstr ""
 
 #: htdocs/luci-static/resources/mayhem/page/sections.js
 msgid "Xray recognizes BitTorrent by its first packets and sends it direct, past the proxy."
+msgstr ""
+
+#: htdocs/luci-static/resources/mayhem/diag.js
+msgid "Xray runs, but traffic is not redirected"
 msgstr ""
 
 #: htdocs/luci-static/resources/view/mayhem/dashboard.js
@@ -2129,8 +2581,56 @@ msgstr ""
 msgid "Xray, Mayhem, geo data and lists are downloaded through the active server; when that fails, direct."
 msgstr ""
 
+#: htdocs/luci-static/resources/mayhem/diag.js
+msgid "a backreference"
+msgstr ""
+
+#: htdocs/luci-static/resources/mayhem/diag.js
+msgid "a lookaround"
+msgstr ""
+
+#: htdocs/luci-static/resources/mayhem/diag.js
+msgid "a possessive quantifier"
+msgstr ""
+
+#: htdocs/luci-static/resources/mayhem/diag.js
+msgid "an unbalanced \")\""
+msgstr ""
+
+#: htdocs/luci-static/resources/mayhem/diag.js
+msgid "an unclosed \"(\""
+msgstr ""
+
+#: htdocs/luci-static/resources/mayhem/diag.js
+msgid "an unclosed \"[\""
+msgstr ""
+
 #: htdocs/luci-static/resources/view/mayhem/dashboard.js
 msgid "applying…"
+msgstr ""
+
+#: htdocs/luci-static/resources/mayhem/diag.js
+msgid "at most %d tunnel sections can work in kernel mode, this one works through Xray"
+msgstr ""
+
+#: htdocs/luci-static/resources/mayhem/diag.js
+msgid "blocked names need no DNS server, its own is not used"
+msgstr ""
+
+#: htdocs/luci-static/resources/mayhem/diag.js
+msgid "by hand"
+msgstr ""
+
+#: htdocs/luci-static/resources/mayhem/diag.js
+msgid "cannot read list %s"
+msgstr ""
+
+#: htdocs/luci-static/resources/mayhem/diag.js
+msgid "category \"%s\" is not in any %s source"
+msgstr ""
+
+#: htdocs/luci-static/resources/mayhem/diag.js
+msgid "category \"%s\" is not in geo source \"%s\""
 msgstr ""
 
 #: htdocs/luci-static/resources/view/mayhem/dashboard.js
@@ -2141,8 +2641,68 @@ msgstr ""
 msgid "chosen: %s"
 msgstr ""
 
+#: htdocs/luci-static/resources/mayhem/diag.js
+msgid "configuration"
+msgstr ""
+
+#: htdocs/luci-static/resources/mayhem/diag.js
+msgid "configuration: %s"
+msgstr ""
+
+#: htdocs/luci-static/resources/mayhem/diag.js
+msgid "curl exit code %s"
+msgstr ""
+
+#: htdocs/luci-static/resources/mayhem/diag.js
+msgid "device %s has no DHCP lease, only tunnels in kernel mode know it (fix its address under DHCP and DNS → Static leases)"
+msgstr ""
+
+#: htdocs/luci-static/resources/mayhem/diag.js
+msgid "device: %s"
+msgstr ""
+
+#: htdocs/luci-static/resources/mayhem/diag.js
+msgid "disabled in the network configuration"
+msgstr ""
+
+#: htdocs/luci-static/resources/mayhem/diag.js
+msgid "dnsmasq also asks the DNS servers of its own settings (%s): proxied sites may get their real address from them and go direct; remove them under Network → DHCP and DNS → Forwards"
+msgstr ""
+
+#: htdocs/luci-static/resources/mayhem/diag.js
+msgid "dnsmasq does not start with Mayhem's settings: they were removed"
+msgstr ""
+
+#: htdocs/luci-static/resources/mayhem/diag.js
+msgid "dnsmasq restarted"
+msgstr ""
+
+#: htdocs/luci-static/resources/mayhem/diag.js
+msgid "does not work"
+msgstr ""
+
+#: htdocs/luci-static/resources/mayhem/diag.js
+msgid "empty DNS server"
+msgstr ""
+
+#: htdocs/luci-static/resources/mayhem/diag.js
+msgid "empty keyword in \"%s\""
+msgstr ""
+
+#: htdocs/luci-static/resources/mayhem/diag.js
+msgid "empty link"
+msgstr ""
+
+#: htdocs/luci-static/resources/mayhem/diag.js
+msgid "empty regexp in \"%s\""
+msgstr ""
+
 #: htdocs/luci-static/resources/mayhem/page/sections.js
 msgid "example.com matches the domain and its subdomains; full: is the exact name, keyword: a substring, regexp: a regular expression."
+msgstr ""
+
+#: htdocs/luci-static/resources/mayhem/diag.js
+msgid "exited with code %s"
 msgstr ""
 
 #: htdocs/luci-static/resources/mayhem/dash/chain.js
@@ -2153,8 +2713,108 @@ msgstr ""
 msgid "freed %s KiB (%ss ago)"
 msgstr ""
 
+#: htdocs/luci-static/resources/mayhem/diag.js
+msgid "geo data"
+msgstr ""
+
+#: htdocs/luci-static/resources/mayhem/diag.js
+msgid "geo source \"%s\" does not exist"
+msgstr ""
+
+#: htdocs/luci-static/resources/mayhem/diag.js
+msgid "geo source \"%s\" holds %s, not %s"
+msgstr ""
+
+#: htdocs/luci-static/resources/mayhem/diag.js
+msgid "geo source \"%s\" is disabled"
+msgstr ""
+
+#: htdocs/luci-static/resources/mayhem/diag.js
+msgid "held"
+msgstr ""
+
 #: htdocs/luci-static/resources/mayhem/dash/conns.js
 msgid "hidden: %d"
+msgstr ""
+
+#: htdocs/luci-static/resources/mayhem/diag.js
+msgid "insecure TLS is no longer supported by Xray; the certificate will be verified (pin it with \"pcs\" if needed)"
+msgstr ""
+
+#: htdocs/luci-static/resources/mayhem/diag.js
+msgid "insecure TLS is no longer supported by Xray; the certificate will be verified (pin it with \"pinSHA256\" if needed)"
+msgstr ""
+
+#: htdocs/luci-static/resources/mayhem/diag.js
+msgid "interface %s is down, its traffic goes direct until it is up"
+msgstr ""
+
+#: htdocs/luci-static/resources/mayhem/diag.js
+msgid "interface is down"
+msgstr ""
+
+#: htdocs/luci-static/resources/mayhem/diag.js
+msgid "interface is not present in netifd"
+msgstr ""
+
+#: htdocs/luci-static/resources/mayhem/diag.js
+msgid "interface is up"
+msgstr ""
+
+#: htdocs/luci-static/resources/mayhem/diag.js
+msgid "interface state is unavailable"
+msgstr ""
+
+#: htdocs/luci-static/resources/mayhem/diag.js
+msgid "interface: %s"
+msgstr ""
+
+#: htdocs/luci-static/resources/mayhem/diag.js
+msgid "invalid DNS server \"%s\""
+msgstr ""
+
+#: htdocs/luci-static/resources/mayhem/diag.js
+msgid "invalid address \"%s\""
+msgstr ""
+
+#: htdocs/luci-static/resources/mayhem/diag.js
+msgid "invalid attribute in \"%s\""
+msgstr ""
+
+#: htdocs/luci-static/resources/mayhem/diag.js
+msgid "invalid category in \"%s\""
+msgstr ""
+
+#: htdocs/luci-static/resources/mayhem/diag.js
+msgid "invalid domain \"%s\""
+msgstr ""
+
+#: htdocs/luci-static/resources/mayhem/diag.js
+msgid "invalid host part \"%s\""
+msgstr ""
+
+#: htdocs/luci-static/resources/mayhem/diag.js
+msgid "invalid name, skipped"
+msgstr ""
+
+#: htdocs/luci-static/resources/mayhem/diag.js
+msgid "invalid port \"%s\""
+msgstr ""
+
+#: htdocs/luci-static/resources/mayhem/diag.js
+msgid "invalid port in DNS server \"%s\""
+msgstr ""
+
+#: htdocs/luci-static/resources/mayhem/diag.js
+msgid "invalid prefix in \"%s\""
+msgstr ""
+
+#: htdocs/luci-static/resources/mayhem/diag.js
+msgid "invalid source name in \"%s\""
+msgstr ""
+
+#: htdocs/luci-static/resources/mayhem/diag.js
+msgid "it did not answer"
 msgstr ""
 
 #: htdocs/luci-static/resources/mayhem/page/sections.js
@@ -2181,16 +2841,216 @@ msgstr ""
 msgid "just now"
 msgstr ""
 
+#: htdocs/luci-static/resources/mayhem/diag.js
+msgid "last handshake %d s ago"
+msgstr ""
+
+#: htdocs/luci-static/resources/mayhem/diag.js
+msgid "legacy XTLS is not supported by Xray, use xtls-rprx-vision with TLS or REALITY"
+msgstr ""
+
+#: htdocs/luci-static/resources/mayhem/diag.js
+msgid "link %d: %s; skipped"
+msgstr ""
+
+#: htdocs/luci-static/resources/mayhem/diag.js
+msgid "link has no scheme"
+msgstr ""
+
+#: htdocs/luci-static/resources/mayhem/diag.js
+msgid "list %s has %d domains, xray may need a lot of memory for it"
+msgstr ""
+
+#: htdocs/luci-static/resources/mayhem/diag.js
+msgid "list %s has %d rules, only the first %d are used; a geosite category of the same sites takes far less memory"
+msgstr ""
+
+#: htdocs/luci-static/resources/mayhem/diag.js
+msgid "list %s is not downloaded yet"
+msgstr ""
+
+#: htdocs/luci-static/resources/mayhem/diag.js
+msgid "list %s: geosite:/geoip: entries work only in the section's own rules, skipped"
+msgstr ""
+
+#: htdocs/luci-static/resources/mayhem/diag.js
+msgid "list %s: skipped %d lines that are not rules"
+msgstr ""
+
 #: htdocs/luci-static/resources/mayhem/page/sections.js
 msgid "lists: %d"
+msgstr ""
+
+#: htdocs/luci-static/resources/mayhem/diag.js
+msgid "local port %d is already used by section \"%s\""
+msgstr ""
+
+#: htdocs/luci-static/resources/mayhem/diag.js
+msgid "local port %s cannot be used (1024-65535, not Mayhem's own ports)"
+msgstr ""
+
+#: htdocs/luci-static/resources/mayhem/diag.js
+msgid "memory"
 msgstr ""
 
 #: htdocs/luci-static/resources/mayhem/common.js
 msgid "never"
 msgstr ""
 
+#: htdocs/luci-static/resources/mayhem/diag.js
+msgid "no handshake recorded"
+msgstr ""
+
+#: htdocs/luci-static/resources/mayhem/diag.js
+msgid "no network interface chosen, skipped"
+msgstr ""
+
+#: htdocs/luci-static/resources/mayhem/diag.js
+msgid "no servers (links or subscription nodes), skipped"
+msgstr ""
+
+#: htdocs/luci-static/resources/mayhem/diag.js
+msgid "none of its devices has an address yet, its rules wait for one"
+msgstr ""
+
+#: htdocs/luci-static/resources/mayhem/diag.js
+msgid "not a URL"
+msgstr ""
+
 #: htdocs/luci-static/resources/view/mayhem/dashboard.js
 msgid "not servers of the list: they carry the traffic of their sections under Routing"
+msgstr ""
+
+#: htdocs/luci-static/resources/mayhem/diag.js
+msgid "only proxy and tunnel sections can be limited to devices, it applies to the whole network"
+msgstr ""
+
+#: htdocs/luci-static/resources/mayhem/diag.js
+msgid "outbound JSON has no \"protocol\""
+msgstr ""
+
+#: htdocs/luci-static/resources/mayhem/diag.js
+msgid "outbound JSON is not valid JSON"
+msgstr ""
+
+#: htdocs/luci-static/resources/mayhem/diag.js
+msgid "pinned server \"%s\" is gone, back to automatic choice"
+msgstr ""
+
+#: htdocs/luci-static/resources/mayhem/diag.js
+msgid "port hopping (mport) is not supported yet, the main port is used"
+msgstr ""
+
+#: htdocs/luci-static/resources/mayhem/diag.js
+msgid "port out of range: %s"
+msgstr ""
+
+#: htdocs/luci-static/resources/mayhem/diag.js
+msgid "port ranges are not supported yet: \"%s\""
+msgstr ""
+
+#: htdocs/luci-static/resources/mayhem/diag.js
+msgid "selected server \"%s\" is gone, using the first one"
+msgstr ""
+
+#: htdocs/luci-static/resources/mayhem/diag.js
+msgid "server \"%s\" from \"%s\": %s; skipped"
+msgstr ""
+
+#: htdocs/luci-static/resources/mayhem/diag.js
+msgid "server \"%s\" of the fallback chain is gone"
+msgstr ""
+
+#: htdocs/luci-static/resources/mayhem/diag.js
+msgid "server \"%s\": %s; skipped"
+msgstr ""
+
+#: htdocs/luci-static/resources/mayhem/diag.js
+msgid "server address is missing"
+msgstr ""
+
+#: htdocs/luci-static/resources/mayhem/diag.js
+msgid "server port is missing"
+msgstr ""
+
+#: htdocs/luci-static/resources/mayhem/diag.js
+msgid "servers"
+msgstr ""
+
+#: htdocs/luci-static/resources/mayhem/diag.js
+msgid "subscription \"%s\" has not been downloaded yet"
+msgstr ""
+
+#: htdocs/luci-static/resources/mayhem/diag.js
+msgid "subscription \"%s\" of the fallback chain has no servers"
+msgstr ""
+
+#: htdocs/luci-static/resources/mayhem/diag.js
+msgid "the JSON outbound is %s; skipped"
+msgstr ""
+
+#: htdocs/luci-static/resources/mayhem/diag.js
+msgid "the server config has no \"protocol\""
+msgstr ""
+
+#: htdocs/luci-static/resources/mayhem/diag.js
+msgid "the server config is not valid JSON"
+msgstr ""
+
+#: htdocs/luci-static/resources/mayhem/diag.js
+msgid "the server list has no working servers, section skipped"
+msgstr ""
+
+#: htdocs/luci-static/resources/mayhem/diag.js
+msgid "there is no %s source"
+msgstr ""
+
+#: htdocs/luci-static/resources/mayhem/diag.js
+msgid "they go direct through xray"
+msgstr ""
+
+#: htdocs/luci-static/resources/mayhem/diag.js
+msgid "they go into \"%s\""
+msgstr ""
+
+#: htdocs/luci-static/resources/mayhem/diag.js
+msgid "they work through xray only"
+msgstr ""
+
+#: htdocs/luci-static/resources/mayhem/diag.js
+msgid "transport \"%s\" was removed from Xray, ask the provider for an XHTTP link"
+msgstr ""
+
+#: htdocs/luci-static/resources/mayhem/diag.js
+msgid "unknown"
+msgstr ""
+
+#: htdocs/luci-static/resources/mayhem/diag.js
+msgid "unknown error"
+msgstr ""
+
+#: htdocs/luci-static/resources/mayhem/diag.js
+msgid "unknown prefix \"%s:\" in \"%s\""
+msgstr ""
+
+#: htdocs/luci-static/resources/mayhem/diag.js
+msgid "unknown type \"%s\", skipped"
+msgstr ""
+
+#: htdocs/luci-static/resources/mayhem/diag.js
+msgid "unsupported Hysteria2 obfuscation \"%s\""
+msgstr ""
+
+#: htdocs/luci-static/resources/mayhem/diag.js
+msgid "unsupported link type \"%s://\""
+msgstr ""
+
+#: htdocs/luci-static/resources/mayhem/diag.js
+msgid "unsupported security \"%s\""
+msgstr ""
+
+#: htdocs/luci-static/resources/mayhem/diag.js
+msgid "unsupported transport \"%s\""
 msgstr ""
 
 #: htdocs/luci-static/resources/mayhem/diag.js
@@ -2207,4 +3067,32 @@ msgstr ""
 
 #: htdocs/luci-static/resources/mayhem/dash/chain.js
 msgid "whole subscription"
+msgstr ""
+
+#: htdocs/luci-static/resources/mayhem/diag.js
+msgid "with FakeDNS the proxy server resolves the names, the section's own DNS is not used"
+msgstr ""
+
+#: htdocs/luci-static/resources/mayhem/diag.js
+msgid "works"
+msgstr ""
+
+#: htdocs/luci-static/resources/mayhem/diag.js
+msgid "works through xray only"
+msgstr ""
+
+#: htdocs/luci-static/resources/mayhem/diag.js
+msgid "xhttp \"extra\" is not valid JSON, ignored"
+msgstr ""
+
+#: htdocs/luci-static/resources/mayhem/diag.js
+msgid "xray refused every server, skipped"
+msgstr ""
+
+#: htdocs/luci-static/resources/mayhem/diag.js
+msgid "xray restarted: %s KiB of memory"
+msgstr ""
+
+#: htdocs/luci-static/resources/mayhem/diag.js
+msgid "xray restarted: it did not answer"
 msgstr ""

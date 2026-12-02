@@ -10,6 +10,7 @@
 'require mayhem.tunnels as tunnels';
 'require mayhem.dash.checks as checks';
 'require mayhem.dash.chain as chain';
+'require mayhem.dash.conns as conns';
 
 // text, never markup, from a string child (see mayhem.common)
 const E = mh.E;
@@ -569,8 +570,6 @@ return view.extend({
 			} else if (d.running) {
 				xrayText = _('Works');
 				xrayClass = 'mh-ok';
-				if (d.xray_started && d.xray_started.why)
-					xrayText += ' (' + d.xray_started.why + ')';
 			}
 			const xray = [ xrayText, xrayClass ];
 			const row = (name, v) => E('div', { 'class': 'mh-svc-row' }, [
@@ -754,7 +753,7 @@ return view.extend({
 	},
 
 	renderAlert(d) {
-		const errors = ((d.status || {}).errors || []).slice();
+		const errors = ((d.status || {}).errors || []).map((m) => diag.translate(m));
 
 		if (!d.xray)
 			errors.push(_('Xray is not installed: run "mayhem xray-install"'));
@@ -1295,6 +1294,11 @@ return view.extend({
 			d.has_connections ? 'cbi-button-neutral mh-navbtn' : 'cbi-button-add mh-navbtn',
 			_('Add connection')));
 		side.push(this.navButton('settings', 'settings', 'cbi-button mh-navbtn'));
+		// Their own windows, at hand rather than among the settings.
+		side.push(mh.button({ icon: 'search', cls: 'cbi-button mh-navbtn mh-diagbtn', text: _('Diagnostics'),
+			click: () => { diag.diagnostics(true); } }));
+		side.push(mh.button({ icon: 'activity', cls: 'cbi-button mh-navbtn mh-connsbtn', text: _('Active connections'),
+			click: () => conns.open() }));
 		side.push(E('div', { 'class': 'mh-side-gap' }));
 
 		return E('div', { 'class': 'mh-box mh-side' }, side.concat(diag.controls()));
