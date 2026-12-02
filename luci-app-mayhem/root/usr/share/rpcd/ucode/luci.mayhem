@@ -1726,12 +1726,13 @@ function last_tcp_time(out) {
 // counters, whether dnsmasq runs and the latest handshake of every tunnel.
 // --- active connections ---------------------------------------------------------
 // xray writes every connection it takes ("from A accepted tcp:B [in >> out]")
-// and every DNS answer it gives to CONN_LOG while this window is open (a
-// minute after it closes, CONN_LOG is /dev/null again: mayhem_conn_fold);
-// the scheduler folds it every minute into CONN_NAMES, so names and servers
-// are known for connections opened while the window was open, and for older
-// ones only as far as an earlier window saw them. The connections still in
-// the kernel's table are the active ones.
+// and every DNS answer it gives to CONN_LOG while this window is open; when
+// it closes, CONN_LOG is /dev/null again (and when the page is gone without
+// closing it, a minute later: mayhem_conn_fold). The scheduler folds it every
+// minute into CONN_NAMES, so names and servers are known for connections
+// opened while the window was open, and for older ones only as far as an
+// earlier window saw them. The connections still in the kernel's table are
+// the active ones.
 const CONN_READ_MAX = 262144;
 const CONN_KEEP = 131072;
 const CONN_ROWS = 300;
@@ -2008,12 +2009,12 @@ function tunnel_devices(state) {
 	return out;
 }
 
-function connections(stop, device) {
-	// The window closed: the log goes to /dev/null at the next fold of the
-	// scheduler (within a minute; no xray process for it here).
+function connections(stop, device, keep) {
+	// The window closed: what the log has goes into the names, and the log
+	// to /dev/null at once (mayhem_conn_fold without conn.watch).
 	if (stop) {
-		if (fs.access(`${RUN}/conn.watch`))
-			fs.writefile(`${RUN}/conn.watch`, `${time() - 60}\n`);
+		fs.unlink(`${RUN}/conn.watch`);
+		system(`sh -c '. ${LIB}/lib.sh; mayhem_conn_fold' >/dev/null 2>&1`);
 
 		return { ok: true };
 	}
@@ -2028,6 +2029,10 @@ function connections(stop, device) {
 		system(`sh -c '. ${LIB}/lib.sh; mayhem_conn_log' >/dev/null 2>&1`);
 		st = fs.lstat(log);
 	}
+
+	// The window is open in a hidden tab: the log stays, nothing is read.
+	if (keep)
+		return { ok: true };
 
 	// A busy minute: folded now rather than read at length.
 	if (st?.type == 'file' && st.size > 2 * CONN_KEEP)
@@ -2584,9 +2589,9 @@ const methods = {
 	// The connections xray took since the dashboard started asking, the
 	// active ones first; stop: the window closed, the log goes off.
 	connections: {
-		args: { stop: false, device: '' },
+		args: { stop: false, device: '', keep: false },
 		call: function(req) {
-			return connections(req.args?.stop == true, req.args?.device ?? '');
+			return connections(req.args?.stop == true, req.args?.device ?? '', req.args?.keep == true);
 		}
 	},
 

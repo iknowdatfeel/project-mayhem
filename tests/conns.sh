@@ -176,22 +176,26 @@ else
 	ok "the FakeDNS range is marked only while xray has FakeDNS"
 fi
 
-# The window closes: the log stays a file until the next fold, which sends
-# it to /dev/null (xray reopens it).
-call '{ "stop": true }' > /dev/null
-if [ -f "$T/run/conn.log" ] && [ ! -L "$T/run/conn.log" ]; then
-	ok "closing the window keeps the log until the next fold"
+# A hidden tab keeps the log on: conn.watch is new, nothing is read.
+echo 1 > "$T/run/conn.watch"
+out="$(call '{ "keep": true }')"
+if [ "$(cat "$T/run/conn.watch")" -gt 1 ] && [ -f "$T/run/conn.log" ] && [ ! -L "$T/run/conn.log" ] &&
+   printf '%s' "$out" | grep -q '"ok": true' && ! printf '%s' "$out" | grep -q '"rows"'; then
+	ok "a hidden tab keeps the log on without reading the connections"
 else
-	bad "log after closing: $(ls -l "$T/run")"
+	bad "keep: $out / $(cat "$T/run/conn.watch")"
 fi
+
+# The window closes: what the log has goes into the names, and the log goes
+# to /dev/null at once (xray reopens it); folds after that do nothing.
 : > "$T/xray.calls"
 echo '2026/10/26 19:07:00.000000 DOH//1.1.1.1 got answer: late.example. -> [10.1.1.1] 23ms' >> "$T/run/conn.log"
-fold
+call '{ "stop": true }' > /dev/null
 if [ -L "$T/run/conn.log" ] && [ "$(readlink "$T/run/conn.log")" = /dev/null ] && grep -q restartlogger "$T/xray.calls" &&
-   grep -qx 'd 10.1.1.1 late.example' "$T/run/conn.names"; then
-	ok "a minute after the window closed: folded, then the log goes to /dev/null"
+   grep -qx 'd 10.1.1.1 late.example' "$T/run/conn.names" && [ ! -e "$T/run/conn.watch" ]; then
+	ok "closing the window: the log folded, then off at once"
 else
-	bad "log off: $(ls -l "$T/run/conn.log") / $(cat "$T/xray.calls")"
+	bad "log after closing: $(ls -l "$T/run/conn.log") / $(cat "$T/xray.calls")"
 fi
 fold
 if [ -L "$T/run/conn.log" ] && [ "$(grep -c restartlogger "$T/xray.calls")" = 1 ]; then
