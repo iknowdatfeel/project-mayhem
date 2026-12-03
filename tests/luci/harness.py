@@ -584,6 +584,15 @@ def main():
             pg.locator('.modal').get_by_role('button', name=TRANSLATIONS.get('Back', 'Back'), exact=True).click()
             pg.wait_for_function("!document.body.classList.contains('modal-overlay-active')")
 
+        # The diagnostics, its logs and its report: the size of the server
+        # list (Add connection): 1100 x 720 at most, 24px from the top.
+        def diag_size(pg, what):
+            pg.wait_for_timeout(300)
+            got = pg.evaluate("""() => { const r = document.querySelector('#modal_overlay > .modal').getBoundingClientRect();
+                return { w: Math.round(r.width), h: Math.round(r.height), top: Math.round(r.top), W: innerWidth, H: innerHeight }; }""")
+            if got['W'] > 600 and (abs(got['w'] - min(1100, got['W'] - 32)) > 2 or got['h'] > min(720, got['H'] - 48) + 1 or abs(got['top'] - 24) > 2):
+                raise RuntimeError('%s is not the size of the server list: %s' % (what, got))
+
         def run_diag(pg):
             diag_window(pg)
             pg.wait_for_function("!document.querySelector('.modal .mh-busy')", timeout=90000)
@@ -608,8 +617,10 @@ def main():
             if pg.locator('.modal').get_by_role('button', name=TRANSLATIONS.get('Logs', 'Logs'), exact=True).count() != 1:
                 raise RuntimeError('Logs button is missing from Diagnostics')
             shot(pg, 'dashboard_diag')
+            diag_size(pg, 'the diagnostics')
             pg.click('.modal button:has-text("%s")' % TRANSLATIONS.get('Copy report', 'Copy report'))
             pg.wait_for_selector('.modal textarea', timeout=5000)
+            diag_size(pg, 'the report')
             diag_back(pg)
             diag_close(pg)
 
@@ -620,6 +631,7 @@ def main():
 
             button.click()
             pg.wait_for_selector('.modal .mh-log', timeout=5000)
+            diag_size(pg, 'the logs')
             pg.wait_for_function(
                 "!document.querySelector('.modal .mh-log').textContent.includes(%s)"
                 % json.dumps(TRANSLATIONS.get('Loading…', 'Loading…')),
@@ -837,7 +849,8 @@ def main():
                     '.mh-settings-tabrow [role=tab]'));
                 const first = tabs[0].getBoundingClientRect();
                 const last = tabs[tabs.length - 1].getBoundingClientRect();
-                const width = Math.ceil(last.right - first.left + 34);
+                // as wide as the server list (1100px), wider for a longer row of tabs
+                const width = Math.max(Math.ceil(last.right - first.left + 34), 1100);
                 return {
                     actual: dialog.getBoundingClientRect().width,
                     expected: Math.min(width, innerWidth - 32),
@@ -1425,6 +1438,26 @@ def main():
                 pg.wait_for_selector('.modal .mh-backup', timeout=5000))),
         ])
 
+        def lucis_size(pg):
+            # LuCI's own dialogs keep LuCI's width: the banner of Save &
+            # Apply (its countdown) and a dialog of the dashboard (it had
+            # 90% of the screen); the diagnostics' size does not stay on them.
+            diag_window(pg)
+            pg.evaluate("""() => L.ui.changes.displayStatus('notice spinning',
+                E('p', 'Applying configuration changes… 9s'))""")
+            pg.wait_for_timeout(300)
+            shot(pg, 'apply_banner')
+            got = pg.eval_on_selector('#modal_overlay > .modal', 'd => [Math.round(d.getBoundingClientRect().width), d.className]')
+            pg.evaluate('L.ui.changes.displayStatus(false)')
+            if got[0] > 601 or 'mh-diag-modal' in got[1]:
+                raise RuntimeError('the banner of applying is wider than LuCI makes it: %s' % got)
+            pg.click('#mayhem-body .mh-section .mh-tile .mh-del >> nth=0')
+            pg.wait_for_selector('.modal .cbi-button-negative', timeout=5000)
+            w = pg.eval_on_selector('#modal_overlay > .modal', 'd => Math.round(d.getBoundingClientRect().width)')
+            close_modal(pg)
+            if w > 601:
+                raise RuntimeError('a dialog of the dashboard is wider than LuCI makes it: %s' % w)
+
         def nav_pages(pg):
             # every page opens in the window from its button and closes again,
             # twice: a page opened again must find what LuCI loaded before
@@ -1437,13 +1470,15 @@ def main():
                     viewport = pg.viewport_size
                     inset = 0 if viewport['width'] <= 600 else 32
                     fit = pg.locator('.mh-sheet--settings').evaluate(
-                        "el => parseFloat(getComputedStyle(el).getPropertyValue('--mh-settings-fit')) || 1200")
+                        "el => parseFloat(getComputedStyle(el).getPropertyValue('--mh-settings-fit')) || 1100")
                     expected = viewport['width'] if inset == 0 else min(
                         fit, viewport['width'] - inset)
                     if abs(box['width'] - expected) > 3:
                         raise RuntimeError('settings loading width: %s, expected %s' % (box, expected))
-                    if abs(box['height'] - (viewport['height'] - (0 if inset == 0 else 48))) > 2:
-                        raise RuntimeError('settings loading window is too short: %s' % box)
+                    # the height of the server list at its tallest, on a phone the screen
+                    tall = viewport['height'] if inset == 0 else min(720, viewport['height'] - 48)
+                    if abs(box['height'] - tall) > 2:
+                        raise RuntimeError('settings loading window: %s, expected the height %s' % (box, tall))
                 pg.wait_for_selector('.mh-sheet-body .cbi-map', timeout=15000)
                 if i == 0:
                     shot(pg, 'dashboard_sheet')
@@ -1459,7 +1494,7 @@ def main():
             ('mayhem/dashboard', [('buttons', dashboard_buttons), ('a server named like markup', markup_name), ('one server in the list', one_server), ('several subscriptions', two_subs), ('kill switch line', ks_banner), ('active connections', conns_modal), ('logs dialog', logs_dialog), ('run diagnostics', run_diag),
                                   ('edit a server', edit_server), ('delete a server', delete_server), ('choose how', choose_mode), ('chain of the list', list_chain),
                                   ('delete a tunnel', delete_tunnel), ('services', services_badge), ('pages in a window', nav_pages),
-                                  ('dialogs on a phone', phone_dashboard)]),
+                                  ('dialogs on a phone', phone_dashboard), ('LuCI\'s dialogs', lucis_size)]),
             ('mayhem/dashboard#settings', [('sections tab', lambda pg: shot(pg, 'routing_sections')), ('main section', main_section),
                                  ('edit sections', lambda pg: open_modals(pg, '#mh-settings-routing')), ('domains as text', section_text), ('who and DNS of a section', section_who_dns),
                                  ('tunnel options', type_tunnel), ('DNS tab', dns_tab), ('edit geo sources', geo_tab), ('upload dialog', upload_modal),

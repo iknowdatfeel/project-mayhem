@@ -27,7 +27,9 @@ const PAGES = {
 const CSS = `
 .mh-sheet-overlay { position:fixed; inset:0; z-index:850; background:rgba(0,0,0,.55); display:flex; align-items:flex-start; justify-content:center; overflow:hidden; }
 .mh-sheet { box-sizing:border-box; width:min(1100px, calc(100% - 32px)); max-height:calc(100% - 48px); margin-top:24px; display:flex; flex-direction:column; background:var(--background-color-high, #fff); border:1px solid var(--border-color-low, #ddd); border-radius:6px; box-shadow:0 8px 32px rgba(0,0,0,.35); }
-.mh-sheet--settings { width:min(var(--mh-settings-fit, 1200px), calc(100% - 32px)); height:calc(100% - 48px); max-width:calc(100% - 32px); }
+/* Settings: the size of the server list (Add connection) at its tallest,
+   one height for every tab, so switching tabs moves nothing. */
+.mh-sheet--settings { width:min(var(--mh-settings-fit, 1100px), calc(100% - 32px)); height:min(720px, calc(100% - 48px)); max-width:calc(100% - 32px); }
 .mh-sheet--settings .mh-sheet-body { min-width:0; }
 .mh-sheet--fit { width:min(var(--mh-settings-fit, 1100px), calc(100% - 32px)); max-height:min(720px, calc(100% - 48px)); }
 .mh-sheet-head { display:flex; align-items:center; gap:10px; padding:12px 16px; border-bottom:1px solid var(--border-color-low, #ddd); }
@@ -55,7 +57,6 @@ const CSS = `
 /* The same for LuCI's dialogs over the dashboard and the windows (a
    section's settings, importing a tunnel, renaming): a field, a file chooser
    or a long address stays inside the dialog. */
-#modal_overlay > .modal { box-sizing:border-box; max-width:calc(100vw - 16px); }
 #modal_overlay > .modal input:not([type=checkbox]):not([type=radio]), #modal_overlay > .modal select, #modal_overlay > .modal textarea { max-width:100%; }
 #modal_overlay > .modal input[type=file] { width:100%; }
 #modal_overlay > .modal .td, #modal_overlay > .modal .cbi-value-field, #modal_overlay > .modal .cbi-value-description { overflow-wrap:anywhere; }
@@ -244,8 +245,9 @@ function show(name, onclose) {
 			dom.content(body, node);
 			const dialog = overlay.querySelector('.mh-sheet--settings, .mh-sheet--fit');
 			if (dialog && name === 'settings') {
-				// The row of tabs in one line; a window narrower than it
-				// wraps them (measured unwrapped).
+				// As wide as the server list (1100px), wider only for a row of
+				// tabs that does not fit in one line; a window narrower than
+				// the row wraps them (measured unwrapped).
 				const row = body.querySelector('.mh-settings-tabrow');
 				const tabs = Array.from(body.querySelectorAll(
 					'.mh-settings-tabrow [role="tab"]'));
@@ -254,7 +256,7 @@ function show(name, onclose) {
 					row.style.flexWrap = 'nowrap';
 					const first = tabs[0].getBoundingClientRect();
 					const last = tabs[tabs.length - 1].getBoundingClientRect();
-					const width = Math.ceil(last.right - first.left + 34);
+					const width = Math.max(Math.ceil(last.right - first.left + 34), 1100);
 					row.style.flexWrap = keep;
 					dialog.style.setProperty(
 						'--mh-settings-fit', width + 'px');

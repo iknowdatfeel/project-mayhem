@@ -454,7 +454,13 @@ const CSS = `
 .mh-item { grid-template-columns:16px 1fr; }
 .mh-item > div { grid-column:2; }
 }
-.mh-log { height:60vh; overflow:auto; white-space:pre-wrap; font-size:12px; }
+/* The diagnostics, its logs and its report: a window of the size of the
+   server list (Add connection), 1100 x 720 at most, its content scrolling
+   inside; on a phone LuCI's dialog as it is. */
+@media (min-width: 601px) {
+#modal_overlay > .modal.mh-diag-modal { width:min(1100px, calc(100% - 32px)); max-width:none; max-height:min(720px, calc(100vh - 48px)); margin:24px auto; overflow:auto; }
+}
+.mh-log { height:min(60vh, 440px); overflow:auto; white-space:pre-wrap; font-size:12px; }
 .mh-log-tools { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin:8px 0; }
 .mh-log-tools select { width:auto; }
 .mh-backup { display:grid; grid-row-gap:6px; padding:8px 0 12px; border-bottom:1px solid var(--background-color-low, lightgray); }
@@ -565,7 +571,7 @@ return baseclass.extend({
 			E('div', { 'class': 'right' }, [
 				E('button', { 'class': 'btn', 'click': () => this.diagnostics(false) }, _('Back'))
 			])
-		]);
+		], 'mh-diag-modal');
 
 		area.select();
 	},
@@ -681,7 +687,7 @@ return baseclass.extend({
 						this.diagnostics(false);
 					}
 				}, _('Back')))
-		]);
+		], 'mh-diag-modal');
 		this.startLogs();
 	},
 
