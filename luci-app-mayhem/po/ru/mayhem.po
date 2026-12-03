@@ -3344,8 +3344,5 @@ msgstr "Диагностика Mayhem, %s"
 msgid "Xray 26.11 takes at least 128: a smaller number works as 128."
 msgstr "Xray 26.11 берёт не меньше 128: меньшее число работает как 128."
 
-msgid "Not used: no section has remote lists"
-msgstr "Не используются: ни в одной секции нет удалённых списков"
-
 msgid "Download failed: %d of %d"
 msgstr "Не скачались: %d из %d"

@@ -1433,10 +1433,6 @@ msgstr ""
 msgid "Not used"
 msgstr ""
 
-#: htdocs/luci-static/resources/mayhem/page/components.js
-msgid "Not used: no section has remote lists"
-msgstr ""
-
 #: htdocs/luci-static/resources/mayhem/linkedit.js
 msgid "Not valid JSON: %s"
 msgstr ""

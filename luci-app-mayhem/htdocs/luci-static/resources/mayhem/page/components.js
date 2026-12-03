@@ -74,20 +74,18 @@ return baseclass.extend({
 			E('td', { 'class': 'td right' }, action || '')
 		]);
 		const geoTime = Math.max(0, ...(geo.sources || []).map((x) => x.updated || 0));
-		// Rule lists are the remote lists of the sections: with none there is
-		// nothing to download (it said "Not updated yet" for good).
+		// Rule lists are the remote lists of the sections: the row only when
+		// a section has one (with none there is nothing to download).
 		const lists = geo.lists || [];
 		const listTime = Math.max(0, ...lists.map((x) => x.updated || 0));
 		const listFailed = lists.filter((x) => x.error);
-		const listState = !lists.length
-			? E('span', { 'class': 'mh-muted' }, _('Not used: no section has remote lists'))
-			: E('div', [
-				updated(listTime),
-				listFailed.length ? E('div', {
-					'class': 'mh-fail mh-small',
-					'title': listFailed.map((x) => x.url + ': ' + x.error).join('\n')
-				}, _('Download failed: %d of %d').format(listFailed.length, lists.length)) : ''
-			]);
+		const listState = E('div', [
+			updated(listTime),
+			listFailed.length ? E('div', {
+				'class': 'mh-fail mh-small',
+				'title': listFailed.map((x) => x.url + ': ' + x.error).join('\n')
+			}, _('Download failed: %d of %d').format(listFailed.length, lists.length)) : ''
+		]);
 
 		const draw = (c, checking) => {
 			const pending = checking ? E('span', { 'class': 'mh-muted' }, _('Checking…')) : null;
@@ -113,8 +111,7 @@ return baseclass.extend({
 				row('Xray', c.xray, latest(c.xray_latest, c.xray), btn('xray', c.xray_latest, c.xray)),
 				row('Mayhem', c.mayhem, latest(c.mayhem_latest, c.mayhem), btn('mayhem', c.mayhem_latest, c.mayhem)),
 				row(_('Geo data'), updated(geoTime), E('span', { 'class': 'mh-muted' }, _('Every night')), data('geo')),
-				row(_('Rule lists'), listState, lists.length ? E('span', { 'class': 'mh-muted' }, _('Automatically')) : '',
-					lists.length ? data('lists') : ''),
+				lists.length ? row(_('Rule lists'), listState, E('span', { 'class': 'mh-muted' }, _('Automatically')), data('lists')) : '',
 				// Tunnel protocols and WireGuard obfuscators: installed when needed.
 				// After a tunnel protocol the network restarts if it has not loaded it.
 				pkg('AmneziaWG', c.awg, 'awg')

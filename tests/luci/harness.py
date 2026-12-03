@@ -821,25 +821,27 @@ def main():
             if 'obfuscator' in text.lower() or 'WireGuard' in text:
                 raise RuntimeError('removed components are still offered: %s' % text)
             # Rule lists are the sections' remote lists: the fixture has one
-            # (a button to update it); with none the row says they are not
-            # used and has nothing to update; a list that failed says so.
-            rows = pg.evaluate("""() => L.require('mayhem.page.components').then((p) => {
+            # (its row, a button to update it); with none there is no row;
+            # a list that failed says so.
+            lists_name = TRANSLATIONS.get('Rule lists', 'Rule lists')
+            rows = pg.evaluate("""(name) => L.require('mayhem.page.components').then((p) => {
                 const row = (geo) => {
-                    const t = p.renderComponents({}, geo).querySelectorAll('tr')[4];
-                    return { text: t.textContent, buttons: t.querySelectorAll('button').length };
+                    const t = Array.from(p.renderComponents({}, geo).querySelectorAll('tr'))
+                        .filter((r) => r.textContent.startsWith(name))[0];
+                    return t ? { text: t.textContent, buttons: t.querySelectorAll('button').length } : null;
                 };
                 return {
                     none: row({ lists: [] }),
                     failed: row({ lists: [ { url: 'http://a.test/l.lst', updated: 1790000000 },
                         { url: 'http://b.test/l.lst', error: 'HTTP 404' } ] })
                 };
-            })""")
-            listed = pg.locator('.mh-sheet table tr').nth(4)
-            if listed.locator('button').count() != 1:
-                raise RuntimeError('the rule lists of the sections have no button to update them: %s' % listed.inner_text())
-            if rows['none']['buttons'] or TRANSLATIONS.get('Not used: no section has remote lists', 'Not used: no section has remote lists') not in rows['none']['text']:
-                raise RuntimeError('without remote lists the row does not say they are not used: %s' % rows['none'])
-            if TRANSLATIONS.get('Download failed: %d of %d', 'Download failed: %d of %d').replace('%d', '1', 1).replace('%d', '2', 1) not in rows['failed']['text']:
+            })""", lists_name)
+            listed = pg.locator('.mh-sheet table tr', has_text=lists_name)
+            if listed.count() != 1 or listed.locator('button').count() != 1:
+                raise RuntimeError('the rule lists of the sections have no row with a button to update them')
+            if rows['none'] is not None:
+                raise RuntimeError('without remote lists the row of rule lists is still there: %s' % rows['none'])
+            if not rows['failed'] or TRANSLATIONS.get('Download failed: %d of %d', 'Download failed: %d of %d').replace('%d', '1', 1).replace('%d', '2', 1) not in rows['failed']['text']:
                 raise RuntimeError('a list that failed to download is not told: %s' % rows['failed'])
 
         def settings_tabs(pg):
