@@ -10,14 +10,10 @@ const E = mh.E;
 // The "Active connections" window of the dashboard: what each device connects
 // to, over which protocol, and which way it goes: a server through xray, a
 // tunnel in the kernel, or direct. From the kernel's connection table; servers
-// and names from xray's log, which the router keeps while the window is open:
-// from its first request until it is closed (stop).
+// and names from xray's log, which the router keeps all the time (folded
+// every minute), so connections opened before the window have them too.
 
-const callConns = rpc.declare({ object: 'luci.mayhem', method: 'connections', params: [ 'stop', 'device', 'keep' ], expect: { '': {} } });
-
-// A hidden tab or a paused window asks for no connections, only keeps the
-// log on (the router turns it off a minute after the last request).
-const KEEP_MS = 25000;
+const callConns = rpc.declare({ object: 'luci.mayhem', method: 'connections', params: [ 'stop', 'device' ], expect: { '': {} } });
 
 return baseclass.extend({
 	content() {
@@ -47,7 +43,6 @@ return baseclass.extend({
 			'type': 'search',
 			'class': 'cbi-input-text',
 			'placeholder': _('Filter…'),
-			'style': 'max-width: 150px; margin-right: 4px;',
 			'value': this.connSearch || '',
 			'input': (ev) => {
 				this.connSearch = (ev.target.value || '').toLowerCase().trim();
@@ -71,8 +66,6 @@ return baseclass.extend({
 
 	start() {
 		this.connsOpen = true;
-		window.clearInterval(this.keepTimer);
-		this.keepTimer = window.setInterval(() => this.keep(), KEEP_MS);
 		if (!this.connPaused) this.fetch();
 		else this.draw();
 	},
@@ -97,8 +90,7 @@ return baseclass.extend({
 			return;
 		}
 
-		// A hidden tab asks the router nothing (keep() holds the log): the
-		// next try in 3 s.
+		// A hidden tab asks the router nothing: the next try in 3 s.
 		if (document.hidden) {
 			if (!this.connPaused)
 				this.connsTimer = window.setTimeout(() => this.fetch(), 3000);
@@ -107,8 +99,6 @@ return baseclass.extend({
 		}
 
 		const seq = this.connSeq = (this.connSeq || 0) + 1;
-
-		this.connAsked = Date.now();
 
 		callConns(false, this.connDev).then((r) => {
 			// An answer to a request made before the filter changed.
@@ -159,28 +149,13 @@ return baseclass.extend({
 		return [ c.network, c.ip, c.host, c.port, x.kind, x.server || '' ].join('|');
 	},
 
-	// No request for a while (a hidden tab, a pause): the log stays on.
-	keep() {
-		if (!this.connsOpen)
-			return window.clearInterval(this.keepTimer);
-
-		if (this.body && !document.contains(this.body))
-			return this.stop();
-
-		if (Date.now() - (this.connAsked || 0) >= KEEP_MS - 1000) {
-			this.connAsked = Date.now();
-			callConns(false, '', true).catch(() => {});
-		}
-	},
-
-	// The window closed: the router stops the log of connections at once.
+	// The window closed: the router folds what its log has into the names.
 	stop() {
 		const open = this.connsOpen;
 
 		this.connsOpen = false;
 		this.connSeq = (this.connSeq || 0) + 1;
 		window.clearTimeout(this.connsTimer);
-		window.clearInterval(this.keepTimer);
 
 		if (open)
 			callConns(true, '').catch(() => {});

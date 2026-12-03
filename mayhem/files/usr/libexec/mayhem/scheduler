@@ -161,6 +161,9 @@ while :; do
 		[ -f "$MAYHEM_RUN_DIR/active" ] && mayhem_dns_servers xray
 	fi
 
+	# The connection log of a busy network: folded before the minute is up.
+	mayhem_conn_fold_big
+
 	# Fallback chains move along, sections and remote DNS that stop
 	# answering go direct and come back (kill switch off), or get back from
 	# direct (kill switch on): health.uc, one process for all of it.

@@ -960,12 +960,15 @@ mayhem_dns_catchup() {
 }
 
 # The connection log of xray (conn.log): every connection xray takes and every
-# DNS answer it gives. A file only while the dashboard shows the active
-# connections (and a minute after): else a link to /dev/null, so nothing is
-# written to RAM and folded every minute for a window nobody opens; the
-# names of connections opened before the window are not known then. The
-# window makes it a file (rpcd "connections"); xray opens the path again
-# when its logger restarts, so no restart of xray is needed.
+# DNS answer it gives, folded every minute into the names of the active
+# connections (conn.names): the domain an address came for and the server a
+# connection took, for the connections opened before their window as well.
+# Always a file: as a link to /dev/null while nobody looked, the window showed
+# addresses and "Xray" for everything opened before it. It costs xray nothing
+# measurable (the same memory, ~3% more CPU at 10 connections and answers a
+# second), the file ~100 KB a minute at that rate before the fold.
+# An older Mayhem left a link to /dev/null: a file again, and xray opens the
+# path anew when its logger restarts (no restart of xray).
 mayhem_conn_log() {
 	local f="$MAYHEM_RUN_DIR/conn.log"
 
@@ -977,36 +980,38 @@ mayhem_conn_log() {
 	return 0
 }
 
-# Is the window of the active connections open? The dashboard writes the time
-# to conn.watch at every poll of it (3 s): a minute without one, it is closed.
-mayhem_conn_watched() {
-	local wtime
+# A busy network fills the log faster: folded before the minute is up (the
+# scheduler looks every 20 s).
+mayhem_conn_fold_big() {
+	local size
 
-	wtime="$(cat "$MAYHEM_RUN_DIR/conn.watch" 2>/dev/null)"
-	case "$wtime" in ''|*[!0-9]*) return 1 ;; esac
-	[ $(($(date +%s) - wtime)) -lt 60 ]
-}
-
-# Nobody looks at the connections: the log goes to /dev/null.
-mayhem_conn_quiet() {
-	ln -sfn /dev/null "$MAYHEM_RUN_DIR/conn.log"
-	rm -f "$MAYHEM_RUN_DIR/conn.watch"
-	[ -n "$(cat "$MAYHEM_RUN_DIR/xray.pid" 2>/dev/null)" ] &&
-		"$MAYHEM_XRAY_BIN" api restartlogger --server="127.0.0.1:$MAYHEM_API_PORT" >/dev/null 2>&1
+	size="$(wc -c < "$MAYHEM_RUN_DIR/conn.log" 2>/dev/null)"
+	[ "${size:-0}" -gt 262144 ] && mayhem_conn_fold
 	return 0
 }
 
 # Folds conn.log into conn.names and empties it (the scheduler every minute,
 # the dashboard when the log grows). conn.names: "d <address> <name>" - which
 # name a DNS answer gave the address; "c <tcp|udp> <ip>:<port> <tag>" - which
-# outbound xray took for a connection from there. The last MAYHEM_CONN_NAMES
-# of each kind. Fake addresses of FakeDNS say nothing and are left out. A line
-# xray writes between the fold and the cut is lost - rarely, and it only
-# costs a name.
+# outbound xray took for a connection from there. Kept: every entry of a
+# connection the kernel still tracks (its source, or its destination for a
+# name), however old - a long one (a push channel, a stream) lost its name and
+# server once MAYHEM_CONN_NAMES newer ones came - up to four times
+# MAYHEM_CONN_NAMES of each kind, and the last MAYHEM_CONN_NAMES of the
+# others. dnsmasq's queries to xray and the router's own checks are left out
+# (they are not shown, and on a router they are most of the log). Fake
+# addresses of FakeDNS say nothing and are left out. A line xray writes
+# between the fold and the cut is lost - rarely, and it only costs a name.
 mayhem_conn_fold() {
-	local f="$MAYHEM_RUN_DIR/conn.log" m="$MAYHEM_RUN_DIR/conn.names" size
+	local f="$MAYHEM_RUN_DIR/conn.log" m="$MAYHEM_RUN_DIR/conn.names" size ct="${MAYHEM_CONNTRACK:-/proc/net/nf_conntrack}"
 
-	[ -f "$f" ] && [ ! -L "$f" ] || return 0
+	# A link to /dev/null of an older Mayhem: a file from now on.
+	if [ -L "$f" ]; then
+		mayhem_conn_log
+		return 0
+	fi
+	[ -f "$f" ] || return 0
+	[ -r "$ct" ] || ct=""
 
 	# The scheduler and the dashboard fold at once: one after the other, each
 	# with a file of its own.
@@ -1014,17 +1019,75 @@ mayhem_conn_fold() {
 	size="$(wc -c < "$f" 2>/dev/null)"
 	if [ "${size:-0}" -le 0 ]; then
 		mayhem_unlock conn
-		mayhem_conn_watched || mayhem_conn_quiet
 		return 0
 	fi
 
-	{ [ -f "$m" ] && cat "$m"; head -c "$size" "$f"; } | awk -v max="${MAYHEM_CONN_NAMES:-3000}" '
+	{ [ -f "$m" ] && cat "$m"; head -c "$size" "$f"; } | awk -v max="${MAYHEM_CONN_NAMES:-3000}" -v ct="$ct" '
+		# An address as the kernel lists it: IPv6 in full ("fd00::1" ->
+		# "fd00:0000:...:0001"), IPv4 as it is.
+		function pad(x) {
+			while (length(x) < 4)
+				x = "0" x
+			return x
+		}
+		function full(a,   i, h, t, nh, nt, o, g) {
+			if (index(a, ":") == 0)
+				return a
+			a = tolower(a)
+			i = index(a, "::")
+			if (i) { h = substr(a, 1, i - 1); t = substr(a, i + 2) } else { h = a; t = "" }
+			nh = (h == "") ? 0 : split(h, H, ":")
+			nt = (t == "") ? 0 : split(t, T, ":")
+			o = ""
+			for (g = 1; g <= nh; g++)
+				o = o (o == "" ? "" : ":") pad(H[g])
+			if (i)
+				for (g = 0; g < 8 - nh - nt; g++)
+					o = o (o == "" ? "" : ":") "0000"
+			for (g = 1; g <= nt; g++)
+				o = o (o == "" ? "" : ":") pad(T[g])
+			return o
+		}
+		# Is the entry of a connection the kernel still tracks?
+		function alive(kind, key,   w, src, p) {
+			split(key, w, " ")
+			if (kind == "d")
+				return (full(w[2]) in to)
+			src = w[3]
+			p = src
+			sub(/.*:/, "", p)
+			sub(/:[0-9]+$/, "", src)
+			return ((w[2] " " full(src) " " p) in from)
+		}
+		BEGIN {
+			# What the kernel tracks now: sources (protocol, address,
+			# port) and destinations of the first direction.
+			if (ct != "")
+				while ((getline l < ct) > 0) {
+					nf = split(l, F, " ")
+					pr = F[3]
+					if (pr != "tcp" && pr != "udp")
+						continue
+					# a TCP connection being closed is not one to keep
+					if (pr == "tcp" && F[6] ~ /^(TIME_WAIT|CLOSE|CLOSE_WAIT|LAST_ACK|FIN_WAIT)$/)
+						continue
+					s = ""; d = ""; sp = ""
+					for (j = 4; j <= nf; j++) {
+						if (s == "" && F[j] ~ /^src=/) s = substr(F[j], 5)
+						else if (d == "" && F[j] ~ /^dst=/) d = substr(F[j], 5)
+						else if (sp == "" && F[j] ~ /^sport=/) sp = substr(F[j], 7)
+					}
+					if (s != "" && sp != "") from[pr " " s " " sp] = 1
+					if (d != "") to[d] = 1
+				}
+		}
 		function put(kind, key, line) {
 			if (key in seq)
 				delete out[seq[key]]
 			seq[key] = ++n
 			out[n] = line
 			kd[n] = kind
+			live[n] = alive(kind, key)
 		}
 		$1 == "d" && NF == 3 { put("d", "d " $2, $0); next }
 		$1 == "c" && NF == 4 { put("c", "c " $2 " " $3, $0); next }
@@ -1058,13 +1121,21 @@ mayhem_conn_fold() {
 			sub(/\].*/, "", det)
 			tag = det
 			sub(/.* /, "", tag)
+			# dnsmasq asking xray (a session for every query) and the
+			# checks of the router itself: not in the window, and they pushed the
+			# connections of the devices out
+			if (det ~ /^(dns-in|helper-in) /)
+				next
 			if (src != "" && tag != "" && (net == "tcp" || net == "udp"))
 				put("c", "c " net " " src, "c " net " " src " " tag)
 		}
 		END {
-			for (i = n; i >= 1; i--)
-				if (i in out && ++cnt[kd[i]] > max)
+			for (i = n; i >= 1; i--) {
+				if (!(i in out))
+					continue
+				if (live[i] ? ++lcnt[kd[i]] > 4 * max : ++cnt[kd[i]] > max)
 					delete out[i]
+			}
 			for (i = 1; i <= n; i++)
 				if (i in out)
 					print out[i]
@@ -1075,9 +1146,6 @@ mayhem_conn_fold() {
 	tail -c +"$((size + 1))" "$f" > "$f.t.$$" 2>/dev/null && cat "$f.t.$$" > "$f"
 	rm -f "$f.t.$$"
 	mayhem_unlock conn
-
-	# The window closed a minute ago (or was never opened): no more log.
-	mayhem_conn_watched || mayhem_conn_quiet
 	return 0
 }
 

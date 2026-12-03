@@ -2014,29 +2014,27 @@ function tunnel_devices(state) {
 }
 
 function connections(stop, device, keep) {
-	// The window closed: what the log has goes into the names, and the log
-	// to /dev/null at once (mayhem_conn_fold without conn.watch).
+	// The window closed: what the log has goes into the names now. The log
+	// stays on (mayhem_conn_log): the window shows names and servers of the
+	// connections opened before it.
 	if (stop) {
-		fs.unlink(`${RUN}/conn.watch`);
 		system(`sh -c '. ${LIB}/lib.sh; mayhem_conn_fold' >/dev/null 2>&1`);
 
 		return { ok: true };
 	}
 
-	fs.writefile(`${RUN}/conn.watch`, `${time()}\n`);
+	// A hidden tab or a paused window: nothing is read.
+	if (keep)
+		return { ok: true };
 
 	const log = C.CONN_LOG;
 	let st = fs.lstat(log);
 
-	// Nobody looked at the connections: xray writes to /dev/null.
+	// A link to /dev/null of an older Mayhem: a file from now on.
 	if (xray_pid() && st?.type != 'file') {
 		system(`sh -c '. ${LIB}/lib.sh; mayhem_conn_log' >/dev/null 2>&1`);
 		st = fs.lstat(log);
 	}
-
-	// The window is open in a hidden tab: the log stays, nothing is read.
-	if (keep)
-		return { ok: true };
 
 	// A busy minute: folded now rather than read at length.
 	if (st?.type == 'file' && st.size > 2 * CONN_KEEP)
@@ -2184,15 +2182,25 @@ function connections(stop, device, keep) {
 	// (The busiest such row by device, address and port: looked up, not
 	// searched for every row - with thousands of connections that took
 	// seconds on a router.)
-	const busiest = {};
+	// Not one of the same device to that address and port: then the server
+	// of the busiest connection to the same address from any device (one
+	// site, one section): the row shows that server, not "Xray".
+	const busiest = {}, by_host = {};
 	const same_way = (r) => `${r.network} ${r.ip} ${r.host} ${r.port}`;
+	const same_host = (r) => `${r.network} ${r.host}`;
 
 	for (let k in order) {
 		const x = rows[k];
-		const w = same_way(x);
+		const w = same_way(x), h = same_host(x);
 
-		if ((x.route.kind == 'proxy' || x.route.kind == 'tunnel') && (!busiest[w] || x.bytes > busiest[w].bytes))
+		if (x.route.kind != 'proxy' && x.route.kind != 'tunnel')
+			continue;
+
+		if (!busiest[w] || x.bytes > busiest[w].bytes)
 			busiest[w] = x;
+
+		if (!by_host[h] || x.bytes > by_host[h].bytes)
+			by_host[h] = x;
 	}
 
 	for (let k in order) {
@@ -2209,6 +2217,8 @@ function connections(stop, device, keep) {
 			to.domain ??= r.domain;
 			r.count = 0;
 		}
+		else if (by_host[same_host(r)])
+			r.route = by_host[same_host(r)].route;
 	}
 
 	order = filter(order, (k) => rows[k].count > 0);

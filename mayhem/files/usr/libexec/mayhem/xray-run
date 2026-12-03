@@ -44,15 +44,10 @@ for f in xray.json xray.key overrides nft.conf tunnels geo.stamp; do
 done
 
 start_xray() {
-	# The connection log: /dev/null unless the dashboard shows the active
-	# connections now (mayhem_conn_log); while it does, a file, folded every
-	# minute by the scheduler.
-	if mayhem_conn_watched; then
-		[ -L "$MAYHEM_RUN_DIR/conn.log" ] && rm -f "$MAYHEM_RUN_DIR/conn.log"
-		: >> "$MAYHEM_RUN_DIR/conn.log"
-	else
-		ln -sfn /dev/null "$MAYHEM_RUN_DIR/conn.log"
-	fi
+	# The connection log: a file, folded every minute by the scheduler into
+	# the names of the active connections (mayhem_conn_log).
+	[ -L "$MAYHEM_RUN_DIR/conn.log" ] && rm -f "$MAYHEM_RUN_DIR/conn.log"
+	: >> "$MAYHEM_RUN_DIR/conn.log"
 	"$MAYHEM_XRAY_BIN" run -c "$MAYHEM_RUN_DIR/running.xray.json" &
 	xray_pid=$!
 	echo "$xray_pid" > "$MAYHEM_RUN_DIR/xray.pid"

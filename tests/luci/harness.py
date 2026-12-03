@@ -1151,6 +1151,12 @@ def main():
             heads = pg.eval_on_selector_all('#mh-conns th', 'es => es.map(e => e.textContent)')
             if len(heads) != 6:
                 raise RuntimeError('connection columns: %s' % heads)
+            # The list of devices, the filter and the buttons: one height (the
+            # search field stood 10px taller, its padding outside its height).
+            heights = pg.eval_on_selector_all('.mh-conns-bar > select, .mh-conns-bar > input, .mh-conns-bar > .btn',
+                'es => es.map(e => Math.round(e.getBoundingClientRect().height))')
+            if len(heights) != 4 or max(heights) - min(heights) > 1:
+                raise RuntimeError('the controls above the connections differ in height: %s' % heights)
             text = pg.inner_text('#mh-conns')
             tag = open(os.path.join(FIX, 'run', 'conn.names')).read().split('\n')[3].split(' ')[-1]
             nodes = json.load(open(os.path.join(FIX, 'run', 'nodes.json')))['sections']

@@ -1,6 +1,6 @@
 #!/bin/sh
-# Active connections on the dashboard: xray's connection log is a file while
-# the window is open (else /dev/null),
+# Active connections on the dashboard: xray's connection log is a file all
+# the time (an older /dev/null link becomes one),
 # the scheduler folds it into conn.names (mayhem_conn_fold, run here with
 # busybox awk when there is one, as on the router), the rpcd method reads both
 # - devices by their DHCP names (IPv6 by MAC), domains from the DNS answers,
@@ -69,13 +69,15 @@ call() {
 	"
 }
 
+# $1: how many of each kind to keep besides the live ones; $2: the kernel's
+# table (none: no connection is live)
 fold() {
 	MAYHEM_RUN_DIR="$T/run" MAYHEM_LIB_DIR="$FILES/usr/share/mayhem" MAYHEM_XRAY_BIN="$T/bin/xray" PATH="$T/bin:$PATH" MAYHEM_CONN_NAMES="${1:-3000}" \
-		sh -c '. "$MAYHEM_LIB_DIR/lib.sh"; mayhem_conn_fold'
+		MAYHEM_CONNTRACK="${2:-$T/none}" sh -c '. "$MAYHEM_LIB_DIR/lib.sh"; mayhem_conn_fold$1' sh "${3:-}"
 }
 
-# Nobody looked at the connections: xray writes to /dev/null; the window
-# makes it a file and xray reopens it.
+# An older Mayhem left xray writing to /dev/null: the window makes it a file
+# and xray reopens it.
 ln -sfn /dev/null "$T/run/conn.log"
 call '{}' > "$T/out1"
 if [ -f "$T/run/conn.log" ] && [ ! -L "$T/run/conn.log" ] && grep -q restartlogger "$T/xray.calls"; then
@@ -114,6 +116,46 @@ if ! grep -qx 'd 142.250.74.111 m.youtube.com' "$T/run/conn.names" || [ "$(grep 
 	bad "fold cap: $(cat "$T/run/conn.names")"
 else
 	ok "the names keep the last answer and the last N of each kind"
+fi
+
+# Entries of connections the kernel still tracks stay, however many newer ones
+# came: the source of one through xray (IPv6 short in the log, in full in the
+# kernel), the name of an address one goes to; the rest only the last N.
+cp "$T/names.keep" "$T/run/conn.names"
+cat >> "$T/run/conn.log" <<'LOG'
+2026/10/26 19:08:09.000000 from 192.168.1.20:6001 accepted tcp:8.8.8.8:443 [tproxy-in >> n-pool-aaaa]
+2026/10/26 19:08:09.500000 from 127.0.0.1:5555 accepted udp:77.88.8.8:53 [dns-in >> dns-out]
+2026/10/26 19:08:09.600000 from 127.0.0.1:5556 accepted tcp:192.168.1.30:443 [helper-in -> n-pool-aaaa]
+2026/10/26 19:08:10.100000 DOH//1.1.1.1 got answer: a.example. -> [203.0.113.10] 1ms
+2026/10/26 19:08:10.100000 DOH//1.1.1.1 got answer: b.example. -> [203.0.113.11] 1ms
+2026/10/26 19:08:10.100000 DOH//1.1.1.1 got answer: c.example. -> [203.0.113.12] 1ms
+2026/10/26 19:08:11.000000 from 192.168.1.30:1001 accepted tcp:203.0.113.10:443 [tproxy-in >> n-pool-aaaa]
+2026/10/26 19:08:11.000000 from 192.168.1.30:1002 accepted tcp:203.0.113.11:443 [tproxy-in >> n-pool-aaaa]
+2026/10/26 19:08:11.000000 from 192.168.1.30:1003 accepted tcp:203.0.113.12:443 [tproxy-in >> n-pool-aaaa]
+LOG
+fold 2 "$T/conntrack"
+if ! grep -qx 'd 142.250.74.110 www.youtube.com' "$T/run/conn.names" || ! grep -qx 'd 2a00:1450:4010:c0e::65 www.google.com' "$T/run/conn.names" ||
+   ! grep -qx 'c tcp 192.168.1.187:48398 n-pool-aaaa' "$T/run/conn.names" || ! grep -qx 'c tcp fd00::a1b:2c3d:4e5f:1:50001 n-pool-aaaa' "$T/run/conn.names" ||
+   ! grep -qx 'd 203.0.113.12 c.example' "$T/run/conn.names" || ! grep -qx 'd 203.0.113.11 b.example' "$T/run/conn.names" ||
+   grep -q 'a.example\|:1001 \|142.250.74.111\|:6001 \|127.0.0.1' "$T/run/conn.names" ||
+   ! grep -qx 'c tcp 192.168.1.30:1003 n-pool-aaaa' "$T/run/conn.names" || ! grep -qx 'c tcp 192.168.1.30:1002 n-pool-aaaa' "$T/run/conn.names"; then
+	bad "fold: the entries of live connections stay past the cap: $(cat "$T/run/conn.names")"
+else
+	ok "the names and servers of live connections stay, however old; closing ones and dnsmasq's queries do not"
+fi
+
+# A busy network: a log of more than 256 KB is folded before the minute is
+# up; a small one waits for the minute.
+cp "$T/names.keep" "$T/run/conn.names"
+echo '2026/10/26 19:09:00.000000 DOH//1.1.1.1 got answer: small.example. -> [10.2.2.2] 1ms' > "$T/run/conn.log"
+fold 3000 "" _big
+small="$(wc -c < "$T/run/conn.log")"
+awk 'BEGIN { for (i = 1; i <= 2500; i++) printf "2026/10/26 19:09:00.000000 DOH//1.1.1.1 got answer: h%d.a-long-name-of-a-content-delivery-network.example. -> [10.3.%d.%d] 1ms\n", i, int(i / 250), i % 250 }' >> "$T/run/conn.log"
+fold 3000 "" _big
+if [ "$small" -gt 0 ] && [ ! -s "$T/run/conn.log" ] && grep -qx 'd 10.2.2.2 small.example' "$T/run/conn.names"; then
+	ok "a log over 256 KB is folded at once, a small one waits"
+else
+	bad "fold of a big log: small $small, now $(wc -c < "$T/run/conn.log")"
 fi
 cp "$T/names.keep" "$T/run/conn.names"
 : > "$T/run/conn.log"
@@ -176,32 +218,44 @@ else
 	ok "the FakeDNS range is marked only while xray has FakeDNS"
 fi
 
-# A hidden tab keeps the log on: conn.watch is new, nothing is read.
-echo 1 > "$T/run/conn.watch"
+# A hidden tab or a paused window: nothing is read, the log untouched.
+: > "$T/xray.calls"
 out="$(call '{ "keep": true }')"
-if [ "$(cat "$T/run/conn.watch")" -gt 1 ] && [ -f "$T/run/conn.log" ] && [ ! -L "$T/run/conn.log" ] &&
+if [ -f "$T/run/conn.log" ] && [ ! -L "$T/run/conn.log" ] && [ ! -s "$T/xray.calls" ] &&
    printf '%s' "$out" | grep -q '"ok": true' && ! printf '%s' "$out" | grep -q '"rows"'; then
-	ok "a hidden tab keeps the log on without reading the connections"
+	ok "a hidden tab reads nothing"
 else
-	bad "keep: $out / $(cat "$T/run/conn.watch")"
+	bad "keep: $out"
 fi
 
-# The window closes: what the log has goes into the names, and the log goes
-# to /dev/null at once (xray reopens it); folds after that do nothing.
-: > "$T/xray.calls"
+# The window closes: what the log has goes into the names at once, and the
+# log stays on (the next window knows what was opened meanwhile); the
+# scheduler's folds keep it on as well, without a call to xray.
 echo '2026/10/26 19:07:00.000000 DOH//1.1.1.1 got answer: late.example. -> [10.1.1.1] 23ms' >> "$T/run/conn.log"
 call '{ "stop": true }' > /dev/null
-if [ -L "$T/run/conn.log" ] && [ "$(readlink "$T/run/conn.log")" = /dev/null ] && grep -q restartlogger "$T/xray.calls" &&
-   grep -qx 'd 10.1.1.1 late.example' "$T/run/conn.names" && [ ! -e "$T/run/conn.watch" ]; then
-	ok "closing the window: the log folded, then off at once"
+if [ -f "$T/run/conn.log" ] && [ ! -L "$T/run/conn.log" ] && [ ! -s "$T/run/conn.log" ] &&
+   grep -qx 'd 10.1.1.1 late.example' "$T/run/conn.names" && [ ! -s "$T/xray.calls" ]; then
+	ok "closing the window: the log folded and still on"
 else
 	bad "log after closing: $(ls -l "$T/run/conn.log") / $(cat "$T/xray.calls")"
 fi
+echo '2026/10/26 19:10:00.000000 DOH//1.1.1.1 got answer: later.example. -> [10.1.1.2] 23ms' >> "$T/run/conn.log"
 fold
-if [ -L "$T/run/conn.log" ] && [ "$(grep -c restartlogger "$T/xray.calls")" = 1 ]; then
-	ok "no fold and no xray call while nobody looks"
+if [ -f "$T/run/conn.log" ] && [ ! -L "$T/run/conn.log" ] && grep -qx 'd 10.1.1.2 later.example' "$T/run/conn.names" && [ ! -s "$T/xray.calls" ]; then
+	ok "the scheduler's fold keeps the log on, no call to xray"
 else
-	bad "quiet fold: $(cat "$T/xray.calls")"
+	bad "fold with the window closed: $(ls -l "$T/run/conn.log") / $(cat "$T/xray.calls")"
+fi
+
+# A connection through xray the log does not know, with none of the same
+# device to that address and port: the server of another connection to that
+# address (another device), not "Xray".
+echo 'ipv4     2 tcp      6 7431 ESTABLISHED src=192.168.1.20 dst=142.250.74.110 sport=6100 dport=80 packets=1 bytes=100 src=142.250.74.110 dst=192.168.1.20 sport=80 dport=6100 packets=1 bytes=100 [ASSURED] mark=268435456 zone=0 use=2' >> "$T/conntrack"
+out="$(call '{}')"
+if ! printf '%s' "$out" | grep -q '"ip": "192.168.1.20", "network": "tcp", "host": "142.250.74.110", "port": 80, [^}]*"route": { "kind": "proxy", [^}]*"server": "Amsterdam"'; then
+	bad "an unknown connection through xray takes the server of its address: $out"
+else
+	ok "through xray, not in the log: the server of another connection to the same address"
 fi
 
 kill "$live" 2>/dev/null
