@@ -729,6 +729,10 @@ msgstr ""
 msgid "Download failed"
 msgstr ""
 
+#: htdocs/luci-static/resources/mayhem/page/components.js
+msgid "Download failed: %d of %d"
+msgstr ""
+
 #: htdocs/luci-static/resources/mayhem/page/sections.js
 msgid "Download geo data"
 msgstr ""
@@ -1427,6 +1431,10 @@ msgstr ""
 
 #: htdocs/luci-static/resources/mayhem/page/sections.js
 msgid "Not used"
+msgstr ""
+
+#: htdocs/luci-static/resources/mayhem/page/components.js
+msgid "Not used: no section has remote lists"
 msgstr ""
 
 #: htdocs/luci-static/resources/mayhem/linkedit.js
