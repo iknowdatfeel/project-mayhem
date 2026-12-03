@@ -778,8 +778,10 @@ def main():
             err = pg.evaluate(check, [dyn, ['quad9', 'comss']])
             if not err or 'DoH' not in err:
                 raise RuntimeError('a DoH-only server as domestic DNS is not an error: %s' % err)
+            # in the words of the page (MAYHEM_LANG=ru: in Russian)
+            UDP_ONLY = 'The domestic DNS is plain UDP: enter an IP address, or choose a provider that has one'
             err = pg.evaluate(check, [dyn, ['quad9', 'dns.example.com']])
-            if not err or 'plain UDP' not in err:
+            if not err or err != TRANSLATIONS.get(UDP_ONLY, UDP_ONLY):
                 raise RuntimeError('a name as domestic DNS is not an error: %s' % err)
             pg.evaluate("""([sel, v]) => L.dom.findClassInstance(document.querySelector(sel)).setValue(v)""", [dyn, ['quad9', 'google']])
             n = len(uci_writes)

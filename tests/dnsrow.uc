@@ -28,17 +28,22 @@ let fails = 0;
 function expect(what, cond, res) {
 	if (!cond) {
 		fails++;
-		print(`FAIL ${what}: ${sprintf('%J', res.xray.dns)} idle ${res.xray.policy.levels?.['1']?.connIdle}\n`);
+		print(`FAIL ${what}: ${sprintf('%J', res.xray.dns)} levels ${sprintf('%J', res.xray.policy.levels)}\n`);
 	}
 }
 
 // The user requested Xray defaults for UDP and internal DNS, including
 // resolver timeouts. Omitting overrides follows the installed core version.
+// The one level of its own is that of the queries of dnsmasq (dns-in and
+// dns-out, tests/dnslevel.uc): at the default every query held its session
+// for minutes, and xray grew with the DNS of the network (asked for since).
 for (let remotes in [ [ R1 ], [ R1, R2 ], [ R1, R2, 'https://9.9.9.9/dns-query' ] ]) {
 	const r = build(model('global', remotes));
+	const dns_level = filter(r.xray.inbounds, (i) => i.tag == 'dns-in')[0]?.settings?.userLevel;
 	expect('fallback by default', !r.xray.dns.enableParallelQuery, r);
 	expect('DNS uses core timeouts', !length(filter(r.xray.dns.servers, (x) => x.timeoutMs != null)), r);
-	expect('session timeouts use core defaults', r.xray.policy.levels == null, r);
+	expect('session timeouts use core defaults', r.xray.policy.levels?.['0'] == null &&
+		join(',', keys(r.xray.policy.levels ?? {})) == `${dns_level}`, r);
 }
 
 let r;

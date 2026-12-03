@@ -23,6 +23,25 @@ const SERVICE_PROTOCOLS = [ 'freedom', 'direct', 'blackhole', 'block', 'dns', 'l
 // How long xray may answer with an expired DNS record while it asks again.
 const DNS_STALE = 3600;
 
+// The DNS of the network comes to xray from dnsmasq, each query from a port
+// of its own: in xray every query is a session of its own (three goroutines,
+// their stacks and a read buffer), which ends after the idle time of its
+// level, twice (dns-in, then dns-out). At the default (300 s; the inbound
+// drops it after 2-3 minutes) 10 queries a second held 5000 goroutines and
+// some 30 MB: xray grew with the network's DNS and stayed there. Their own
+// level lets a query go once its answer had the time to come: xray asks the
+// servers without domains one after another, DNS_SERVER_TIMEOUT s each
+// (its default), a server of a domain alone.
+const DNS_LEVEL = 1;
+const DNS_SERVER_TIMEOUT = 4;
+
+function dns_idle(servers) {
+	const n = length(filter(servers, (s) => type(s) != 'object' || !length(s.domains ?? [])));
+	const t = DNS_SERVER_TIMEOUT * (n > 1 ? n : 1) + 2;
+
+	return t < 10 ? 10 : (t > 30 ? 30 : t);
+}
+
 // Rules taken from one downloaded or local list (see collect_rules).
 const LIST_RULES_MAX = 200000;
 
@@ -2727,6 +2746,7 @@ export function build(model) {
 		settings: {
 			address: plain.address,
 			port: plain.port ?? 53,
+			userLevel: DNS_LEVEL,
 			rules: [
 				{ action: 'hijack', qType: '1,28' },
 				{ action: 'return', qType: '65', rCode: 0 },
@@ -2852,6 +2872,11 @@ export function build(model) {
 				ob.streamSettings.sockopt.mark = C.XRAY_OUT_MARK;
 			}
 
+	// The queries of dnsmasq (dns-in, dns-out): see DNS_LEVEL.
+	const dns_levels = {};
+
+	dns_levels[`${DNS_LEVEL}`] = { connIdle: dns_idle(servers) };
+
 	const xray = {
 		// Connections and DNS answers go to CONN_LOG, which the scheduler
 		// folds into names for the active connections; debug: stdout.
@@ -2890,7 +2915,7 @@ export function build(model) {
 				listen: '127.0.0.1',
 				port: C.DNS_PORT,
 				protocol: 'dokodemo-door',
-				settings: { address: plain.address, port: 53, network: 'tcp,udp' }
+				settings: { address: plain.address, port: 53, network: 'tcp,udp', userLevel: DNS_LEVEL }
 			}
 		],
 		outbounds: outbounds,
@@ -2899,6 +2924,7 @@ export function build(model) {
 		metrics: { tag: 'metrics', listen: `127.0.0.1:${C.METRICS_PORT}` },
 		stats: {},
 		policy: {
+			levels: dns_levels,
 			system: { statsOutboundUplink: true, statsOutboundDownlink: true }
 		}
 	};

@@ -105,6 +105,12 @@ else
 	bad "DNS servers in a row: $out"
 fi
 
+if out="$(uc "$ROOT/tests/dnslevel.uc" 2>&1)"; then
+	ok "DNS queries of the network: a level that lets them go after the answer"
+else
+	bad "DNS queries of the network: $out"
+fi
+
 # Direct DNS and kernel routing stay available with KillSwitch and stopped Xray.
 mkdir -p "$OUT/directks"
 if ! out="$(uc "$ROOT/tests/directks.uc" "$OUT/directks" 2>&1)"; then
@@ -727,10 +733,15 @@ else
 fi
 
 # Standard TCP/UDP lifetimes; direct traffic uses the normal freedom outbound.
+# The one level of its own is that of dnsmasq's queries (tests/dnslevel.uc).
 if ! uc -e "
 	const x = json(require('fs').readfile('$OUT/lists/xray.json'));
 	const fin = filter(x.routing.rules, (q) => q.network == 'tcp,udp' && q.inboundTag?.[0] == 'tproxy-in');
-	exit((x.policy.levels == null && !length(filter(x.outbounds, (o) => o.tag == 'direct-udp')) &&
+	const lv = filter(x.inbounds, (i) => i.tag == 'dns-in')[0]?.settings?.userLevel;
+	const own = filter([ ...x.inbounds, ...x.outbounds ], (h) => h.settings?.userLevel);
+	exit((join(',', keys(x.policy.levels ?? {})) == \`\${lv}\` && x.policy.levels?.['0'] == null &&
+		join(',', sort(map(own, (h) => h.tag))) == 'dns-in,dns-out' &&
+		!length(filter(x.outbounds, (o) => o.tag == 'direct-udp')) &&
 		length(fin) == 1 && fin[0].outboundTag == 'direct') ? 0 : 1);
 " 2>/dev/null; then
 	bad "model lists: TCP/UDP do not use Xray defaults"
