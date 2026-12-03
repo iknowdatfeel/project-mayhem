@@ -860,9 +860,36 @@ def main():
                        for i in range(titles.count())):
                     raise RuntimeError('duplicate heading: ' + tab)
 
+            # Choosing a tab moves no other one: the chosen tab's bold label
+            # took more room, the row moved, and in a window as wide as the
+            # row (or a narrower one) the last tab went onto a second line
+            # and everything under the row jumped down.
+            def tab_boxes():
+                return pg.eval_on_selector_all('.mh-settings-tabs [role="tab"]', """es => es.map(e => {
+                    const r = e.getBoundingClientRect();
+                    return [Math.round(r.left), Math.round(r.top), Math.round(r.width)];
+                }).concat([Math.round(document.querySelector('.mh-settings-tabs').getBoundingClientRect().height)])""")
+            size = pg.viewport_size
+            try:
+                for width in (size['width'], 1000, 860, 700):
+                    pg.set_viewport_size({'width': width, 'height': size['height']})
+                    pg.click('#mh-settings-tab-routing')
+                    pg.wait_for_timeout(200)
+                    first = tab_boxes()
+                    for tab in expected[1:] + expected[::-1]:
+                        pg.click('#mh-settings-tab-' + tab)
+                        pg.wait_for_timeout(150)
+                        got = tab_boxes()
+                        if got != first:
+                            raise RuntimeError('at %d px choosing the settings tab %s moves the tabs: %s, before %s' % (width, tab, got, first))
+            finally:
+                pg.set_viewport_size(size)
+                pg.wait_for_timeout(300)
+
             # No tab of the settings is wider than its window (a scroll bar
-            # sideways: the geo sources with long URLs). At 375 px (a phone:
-            # the screen is as wide, mobile.css applies) only told.
+            # sideways: the geo sources with long URLs), on a phone neither
+            # (the screen is as wide, mobile.css applies): there the tabs are
+            # one line that scrolls by itself.
             def sideways(tab):
                 pg.click('#mh-settings-tab-' + tab)
                 pg.wait_for_function("""t => { const p = document.querySelector('#mh-settings-' + t);
@@ -880,13 +907,18 @@ def main():
                 got = sideways(tab)
                 if got['side'] > 1:
                     raise RuntimeError('settings tab %s is wider than its window: %s' % (tab, got))
-            size = pg.viewport_size
-            pg.set_viewport_size({'width': 375, 'height': size['height']})
             try:
-                for tab in expected:
-                    got = sideways(tab)
-                    if got['side'] > 1:
-                        print('note: at 375 px settings tab %s is wider than the screen: %s' % (tab, got))
+                for width in (375, 320):
+                    pg.set_viewport_size({'width': width, 'height': size['height']})
+                    for tab in expected:
+                        got = sideways(tab)
+                        if got['side'] > 1:
+                            raise RuntimeError('at %d px settings tab %s is wider than the screen: %s' % (width, tab, got))
+                        if pg.evaluate('document.documentElement.scrollWidth - document.documentElement.clientWidth') > 1:
+                            raise RuntimeError('at %d px with the settings tab %s the page scrolls sideways' % (width, tab))
+                        bar = pg.eval_on_selector('.mh-settings-tabs', 'b => [b.getBoundingClientRect().height, b.querySelector("[aria-selected=true]").getBoundingClientRect().right - b.getBoundingClientRect().right]')
+                        if bar[0] > 50 or bar[1] > 1:
+                            raise RuntimeError('at %d px the tabs of the settings are not one line with the chosen one in view: %s' % (width, bar))
             finally:
                 pg.set_viewport_size(size)
                 pg.wait_for_timeout(300)
@@ -1300,6 +1332,97 @@ def main():
             shot(pg, 'dashboard_services')
             pg.click('#mayhem-body .mh-pill')
 
+        # What sticks out of the open dialog (LuCI's or a window of Mayhem)
+        # or makes the page scroll sideways; the tabs of a window are one
+        # line that scrolls on a phone, and scroll by themselves.
+        FITS = """() => {
+            const W = document.documentElement.clientWidth, out = [];
+            const name = e => e.tagName.toLowerCase() + (typeof e.className === 'string' && e.className.trim() ?
+                '.' + e.className.trim().split(/\\s+/).join('.') : '');
+            if (document.documentElement.scrollWidth > W + 1)
+                out.push('the page scrolls sideways +' + (document.documentElement.scrollWidth - W));
+            const d = document.body.classList.contains('modal-overlay-active') ?
+                document.querySelector('#modal_overlay > .modal') : document.querySelector('.mh-sheet');
+            if (!d)
+                return out;
+            const r = d.getBoundingClientRect();
+            if (r.left < -1 || r.right > W + 1)
+                out.push('the dialog is wider than the screen');
+            for (const e of d.querySelectorAll('*')) {
+                if (e.offsetParent === null || e.closest('.mh-settings-tabs'))
+                    continue;
+                const b = e.getBoundingClientRect(), s = getComputedStyle(e);
+                if (b.width && (b.right > r.right + 1 || b.left < r.left - 1) && e.parentElement.getBoundingClientRect().right <= r.right + 1)
+                    out.push(name(e) + ' sticks out ' + Math.round(b.right - r.right));
+                if (/auto|scroll/.test(s.overflowX) && e.scrollWidth > e.clientWidth + 1)
+                    out.push(name(e) + ' scrolls sideways +' + (e.scrollWidth - e.clientWidth));
+            }
+            return out.slice(0, 6);
+        }"""
+
+        def fits(pg, what, width):
+            pg.wait_for_timeout(400)
+            got = pg.evaluate(FITS)
+            if got:
+                raise RuntimeError('at %d px %s does not fit: %s' % (width, what, got))
+
+        def on_phone(steps, width=360):
+            # the dialogs of a page at the width of a phone
+            def run(pg):
+                size = pg.viewport_size
+                pg.set_viewport_size({'width': width, 'height': size['height']})
+                try:
+                    for what, opened in steps:
+                        opened(pg)
+                        fits(pg, what, width)
+                        if pg.evaluate("document.body.classList.contains('modal-overlay-active')"):
+                            close_modal(pg)
+                finally:
+                    pg.set_viewport_size(size)
+                    pg.wait_for_timeout(300)
+            return run
+
+        def chain_dialog(pg):
+            pg.select_option('#mayhem-body .mh-list > .mh-ghead > .mh-sel > select', 'fallback')
+            pg.wait_for_selector('.modal .mh-chain-list', timeout=5000)
+            pg.select_option('.modal .mh-add >> nth=-1', '@mysub')
+
+        def diag_done(pg):
+            diag_window(pg)
+            pg.wait_for_function("!document.querySelector('.modal .mh-busy')", timeout=90000)
+            pg.evaluate("document.querySelectorAll('.modal details').forEach(d => d.open = true)")
+
+        phone_dashboard = on_phone([
+            ('the dashboard', lambda pg: None),
+            ('the services', lambda pg: (pg.click('#mayhem-body .mh-pill'), pg.wait_for_selector('#mayhem-body .mh-svc', timeout=3000))),
+            ('editing a server', lambda pg: (pg.click('#mayhem-body .mh-pill'), pg.click('#mayhem-body .mh-section .mh-tile .mh-ren >> nth=0'),
+                pg.wait_for_selector('.modal textarea', timeout=5000))),
+            ('the active connections', lambda pg: (pg.click('#mayhem-body .mh-connsbtn'), pg.wait_for_selector('#mh-conns table', timeout=8000))),
+            ('the diagnostics', diag_done),
+            ('the fallback chain', chain_dialog),
+        ])
+
+        phone_servers = on_phone([
+            ('the tab ' + t, (lambda t: lambda pg: pg.click('#mh-servers-tab-' + t))(t)) for t in ('geo', 'subscription', 'device')
+        ] + [
+            ('a subscription', lambda pg: (pg.click('#mh-servers-tab-subscription'),
+                pg.query_selector_all('[data-tab="subscription"] .cbi-section-table-row .cbi-button-edit')[0].click(),
+                pg.wait_for_selector('.modal', timeout=5000))),
+            ('importing a tunnel', lambda pg: (pg.click('#mh-servers-tab-device'), pg.click('.mh-sheet-body [data-tab="device"] .cbi-button-add'),
+                pg.wait_for_selector('.modal textarea', timeout=5000))),
+        ])
+
+        phone_settings = on_phone([
+            ('a section', lambda pg: (pg.click('#mh-settings-tab-routing'),
+                pg.query_selector_all('#mh-settings-routing .cbi-section-table-row .cbi-button-edit')[0].click(),
+                pg.wait_for_selector('.modal', timeout=5000))),
+            ('a geo source', lambda pg: (pg.click('#mh-settings-tab-geo'), pg.wait_for_selector('#mh-settings-geo .cbi-map', timeout=15000),
+                pg.query_selector_all('#mh-settings-geo .cbi-section-table-row .cbi-button-edit')[0].click(),
+                pg.wait_for_selector('.modal', timeout=5000))),
+            ('the backup', lambda pg: (pg.click('#mh-settings-tab-main'), pg.click('[data-name="_backup"] button'),
+                pg.wait_for_selector('.modal .mh-backup', timeout=5000))),
+        ])
+
         def nav_pages(pg):
             # every page opens in the window from its button and closes again,
             # twice: a page opened again must find what LuCI loaded before
@@ -1333,12 +1456,14 @@ def main():
         pages = [
             ('mayhem/dashboard', [('buttons', dashboard_buttons), ('a server named like markup', markup_name), ('one server in the list', one_server), ('several subscriptions', two_subs), ('kill switch line', ks_banner), ('active connections', conns_modal), ('logs dialog', logs_dialog), ('run diagnostics', run_diag),
                                   ('edit a server', edit_server), ('delete a server', delete_server), ('choose how', choose_mode), ('chain of the list', list_chain),
-                                  ('delete a tunnel', delete_tunnel), ('services', services_badge), ('pages in a window', nav_pages)]),
+                                  ('delete a tunnel', delete_tunnel), ('services', services_badge), ('pages in a window', nav_pages),
+                                  ('dialogs on a phone', phone_dashboard)]),
             ('mayhem/dashboard#settings', [('sections tab', lambda pg: shot(pg, 'routing_sections')), ('main section', main_section),
                                  ('edit sections', lambda pg: open_modals(pg, '#mh-settings-routing')), ('domains as text', section_text), ('who and DNS of a section', section_who_dns),
                                  ('tunnel options', type_tunnel), ('DNS tab', dns_tab), ('edit geo sources', geo_tab), ('upload dialog', upload_modal),
-                                 ('add a section', add_section), ('add a section without subscriptions', lambda pg: add_section(pg, True))]),
-            ('mayhem/dashboard#servers', [('server list tabs', servers_tabs), ('import dialog', import_modal), ('vpn key as a server', add_vpn_key)]),
+                                 ('add a section', add_section), ('add a section without subscriptions', lambda pg: add_section(pg, True)),
+                                 ('dialogs on a phone', phone_settings)]),
+            ('mayhem/dashboard#servers', [('server list tabs', servers_tabs), ('import dialog', import_modal), ('vpn key as a server', add_vpn_key), ('dialogs on a phone', phone_servers)]),
             ('mayhem/dashboard#components', [('components', components_page)]),
             ('mayhem/dashboard#settings', [('reset dialog', settings_tabs), ('backup dialog', backup_modal)]),
         ]

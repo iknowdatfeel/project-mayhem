@@ -172,6 +172,7 @@ return baseclass.extend({
         t.button.tabIndex = selected ? 0 : -1;
         t.pane.hidden = !selected;
       });
+      mh.tabInView(tab.button);
       if (!tab.loading) {
         tab.pane.replaceChildren(E("p", { class: "spinning" }, _("Loading…")));
         tab.loading = Promise.resolve()
@@ -225,7 +226,7 @@ return baseclass.extend({
             activate(tabs[next]);
           },
         },
-        [mh.icon(icons[tab[0]], true), E("span", tab[1])],
+        [mh.icon(icons[tab[0]], true), mh.tabLabel(tab[1])],
       );
       row.appendChild(tab.button);
     });
@@ -233,10 +234,6 @@ return baseclass.extend({
       E(
         "style",
         `
-.mh-settings-tabs { display:flex; overflow:visible; gap:4px; border-bottom:1px solid var(--border-color-low, #ddd); margin-bottom:16px; }
-.mh-settings-tabrow { display:flex; flex-wrap:wrap; justify-content:flex-start; gap:4px; min-width:0; }
-.mh-settings-tabs [role=tab] { display:inline-flex; flex-shrink:0; white-space:nowrap; align-items:center; gap:6px; background:none; color:inherit; border:0; border-bottom:3px solid transparent; padding:6px 6px; cursor:pointer; }
-.mh-settings-tabs [aria-selected=true] { border-bottom-color:var(--primary-color-high, #37c); font-weight:bold; }
 .mh-settings > [role=tabpanel][hidden] { display:none; }
 `,
       ),

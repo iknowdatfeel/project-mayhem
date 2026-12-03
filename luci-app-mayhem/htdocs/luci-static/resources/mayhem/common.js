@@ -38,8 +38,8 @@ const CSS = `
 .mh-box--warn { border-color:var(--warn-color-medium, orange); }
 .mh-box--fail { border-color:var(--error-color-medium, red); }
 .mh-box--busy { border-color:var(--primary-color-high, dodgerblue); }
-.mh-grid { display:grid; grid-template-columns:repeat(var(--mh-cols), 1fr); grid-gap:10px; }
-.mh-stack { display:grid; grid-template-columns:1fr; grid-row-gap:10px; }
+.mh-grid { display:grid; grid-template-columns:repeat(var(--mh-cols), minmax(0, 1fr)); grid-gap:10px; }
+.mh-stack { display:grid; grid-template-columns:minmax(0, 1fr); grid-row-gap:10px; }
 .mh-title { font-weight:700; color:var(--text-color-high, inherit); }
 .mh-muted { color:var(--text-color-medium, #888); }
 .mh-small { font-size:90%; }
@@ -81,6 +81,29 @@ const CSS = `
 .mh-rtable .td[data-title]::before { content:attr(data-title); color:var(--text-color-medium, #888); text-align:left; flex:0 0 auto; }
 .mh-rtable .td.mh-actions { width:auto; justify-content:flex-end; padding-top:6px; }
 .mh-rtable .td.mh-actions > div { flex-wrap:wrap; }
+}
+/* mobile.css pulls every row 3px past both sides of its table (for LuCI's
+   padded cells): a card's values were cut off at its right edge. */
+.mh-rtable .tr { margin-left:0; margin-right:0; }
+/* Buttons of a row keep their words: LuCI makes them share the cell and cuts
+   a long one ("Rena…"); in a narrow cell they go on the next line instead. */
+.td.cbi-section-actions.mh-actions > div > .btn { flex:0 0 auto; }
+/* Tabs of the windows (settings, the server list): a button with an icon
+   each. A label is as wide as its bold form, so choosing a tab moves no other
+   one and does not push the last one onto a line of its own. */
+.mh-settings-tabs { display:flex; overflow:visible; gap:4px; border-bottom:1px solid var(--border-color-low, #ddd); margin-bottom:16px; }
+.mh-settings-tabrow { display:flex; flex-wrap:wrap; justify-content:flex-start; gap:4px; min-width:0; }
+.mh-settings-tabs [role=tab] { display:inline-flex; flex-shrink:0; white-space:nowrap; align-items:center; gap:6px; background:none; color:inherit; border:0; border-bottom:3px solid transparent; padding:6px 6px; margin:0; cursor:pointer; }
+.mh-settings-tabs [role=tab]:focus:not(:focus-visible) { outline:none; box-shadow:none; }
+.mh-settings-tabs [aria-selected=true] { border-bottom-color:var(--primary-color-high, #37c); font-weight:bold; }
+.mh-tab-label { display:inline-grid; }
+.mh-tab-label::after { content:attr(data-label); font-weight:bold; height:0; overflow:hidden; visibility:hidden; pointer-events:none; user-select:none; }
+/* On a phone the tabs stay in one line that scrolls sideways, the chosen
+   one brought into view. */
+@media (max-width: 600px) {
+.mh-settings-tabs { overflow-x:auto; overflow-y:hidden; scrollbar-width:none; overscroll-behavior-x:contain; }
+.mh-settings-tabs::-webkit-scrollbar { display:none; }
+.mh-settings-tabrow { flex:0 0 auto; flex-wrap:nowrap; }
 }
 `;
 
@@ -341,6 +364,26 @@ function ipToggle(ev) {
 	ipRefresh();
 }
 
+// The label of a tab: the bold width kept (see .mh-tab-label).
+function tabLabel(text) {
+	return E('span', { 'class': 'mh-tab-label', 'data-label': text }, text);
+}
+
+// The chosen tab in view, when its row scrolls sideways (a phone).
+function tabInView(tab) {
+	const bar = tab && tab.closest('.mh-settings-tabs');
+
+	if (!bar || bar.scrollWidth <= bar.clientWidth)
+		return;
+
+	const b = tab.getBoundingClientRect(), r = bar.getBoundingClientRect();
+
+	if (b.left < r.left)
+		bar.scrollLeft -= r.left - b.left + 24;
+	else if (b.right > r.right)
+		bar.scrollLeft += b.right - r.right + 24;
+}
+
 // The eye button that shows or hides IP addresses everywhere.
 function ipEye() {
 	return E('button', {
@@ -371,6 +414,8 @@ return baseclass.extend({
 	ago: ago,
 	mainServer: mainServer,
 	mainServerText: mainServerText,
+	tabLabel: tabLabel,
+	tabInView: tabInView,
 
 	style() {
 		return E('style', CSS);

@@ -45,10 +45,6 @@ const CSS = `
 .mh-keys .mh-key-actions { width:1%; white-space:nowrap; }
 .mh-keys .mh-key-actions > div { gap:4px; justify-content:flex-end; }
 .mh-keys .mh-key-actions > div > .btn { flex:0 0 auto; margin:0; }
-.mh-settings-tabs { display:flex; overflow:visible; gap:4px; border-bottom:1px solid var(--border-color-low, #ddd); margin-bottom:16px; }
-.mh-settings-tabrow { display:flex; flex-wrap:wrap; justify-content:flex-start; gap:4px; min-width:0; }
-.mh-settings-tabs [role=tab] { display:inline-flex; flex-shrink:0; white-space:nowrap; align-items:center; gap:6px; background:none; color:inherit; border:0; border-bottom:3px solid transparent; padding:6px 6px; cursor:pointer; }
-.mh-settings-tabs [aria-selected=true] { border-bottom-color:var(--primary-color-high, #37c); font-weight:bold; }
 `;
 
 // The tabs of the page look like those of Settings: a button with an icon
@@ -72,6 +68,7 @@ function tabBar(map) {
 			buttons[j].setAttribute('aria-selected', String(selected));
 			buttons[j].tabIndex = selected ? 0 : -1;
 		});
+		mh.tabInView(buttons[i]);
 	};
 
 	items.forEach((li, i) => {
@@ -97,7 +94,7 @@ function tabBar(map) {
 				next.focus();
 				pick(buttons.indexOf(next));
 			}
-		}, [ mh.icon(TAB_ICONS[li.getAttribute('data-tab')] || 'logs', true), E('span', li.textContent) ]);
+		}, [ mh.icon(TAB_ICONS[li.getAttribute('data-tab')] || 'logs', true), mh.tabLabel(li.textContent) ]);
 
 		buttons.push(b);
 		row.appendChild(b);

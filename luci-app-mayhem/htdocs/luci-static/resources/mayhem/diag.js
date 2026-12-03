@@ -447,6 +447,13 @@ const CSS = `
 .mh-item { display:grid; grid-template-columns:16px auto 1fr; grid-column-gap:8px; align-items:start; }
 .mh-item > b { overflow-wrap:anywhere; }
 .mh-item > div { word-break:break-word; }
+/* On a phone the text of a check goes under its name, not in a narrow
+   column beside it. */
+@media (max-width: 600px) {
+.mh-drow-items { padding-left:8px; }
+.mh-item { grid-template-columns:16px 1fr; }
+.mh-item > div { grid-column:2; }
+}
 .mh-log { height:60vh; overflow:auto; white-space:pre-wrap; font-size:12px; }
 .mh-log-tools { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin:8px 0; }
 .mh-log-tools select { width:auto; }

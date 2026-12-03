@@ -45,6 +45,22 @@ const CSS = `
 .mh-sheet-body table, .mh-sheet-body .table { max-width:100%; }
 .mh-sheet-body .td, .mh-sheet-body td, .mh-sheet-body .cbi-value-field, .mh-sheet-body .cbi-value-description { overflow-wrap:anywhere; }
 .mh-sheet-body input:not([type=checkbox]):not([type=radio]), .mh-sheet-body select, .mh-sheet-body textarea { max-width:100%; }
+/* LuCI's tables in a window (subscriptions, geo sources): on a narrow
+   screen, where a row is a card, the buttons of a row keep their words and
+   wrap instead of being cut ("Edi…"). */
+@media (max-width: 800px) {
+.mh-sheet-body .td.cbi-section-actions > div { flex-wrap:wrap; row-gap:2px; }
+.mh-sheet-body .td.cbi-section-actions > div > .btn { flex:1 0 auto; }
+}
+/* The same for LuCI's dialogs over the dashboard and the windows (a
+   section's settings, importing a tunnel, renaming): a field, a file chooser
+   or a long address stays inside the dialog. */
+#modal_overlay > .modal { box-sizing:border-box; max-width:calc(100vw - 16px); }
+#modal_overlay > .modal input:not([type=checkbox]):not([type=radio]), #modal_overlay > .modal select, #modal_overlay > .modal textarea { max-width:100%; }
+#modal_overlay > .modal input[type=file] { width:100%; }
+#modal_overlay > .modal .td, #modal_overlay > .modal .cbi-value-field, #modal_overlay > .modal .cbi-value-description { overflow-wrap:anywhere; }
+#modal_overlay > .modal .right { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:4px; }
+#modal_overlay > .modal .right > .btn { margin:0; }
 .mh-sheet-notes { padding:10px 16px 0; }
 .mh-sheet-notes:empty { display:none; }
 .mh-sheet-foot { display:flex; justify-content:flex-end; flex-wrap:wrap; gap:6px; padding:10px 16px; border-top:1px solid var(--border-color-low, #ddd); }
