@@ -73,7 +73,7 @@ const CSS = `
 .mh-conns-bar > select, .mh-conns-bar > input, .mh-conns-bar > .btn { box-sizing:border-box; height:30px; min-height:0; margin:0; vertical-align:middle; }
 .mh-conns-bar > .btn { line-height:28px; padding-top:0; padding-bottom:0; }
 .mh-conns-bar select { width:auto; min-width:200px; }
-.mh-conns-bar input { flex:1 1 120px; min-width:120px; max-width:220px; }
+.mh-conns-bar input { flex:0 1 120px; min-width:100px; max-width:120px; }
 .mh-conns .td { white-space:nowrap; }
 .mh-conns .td:nth-child(2) { white-space:normal; word-break:break-all; }
 /* Tables of keys and tunnels: on a narrow screen every row is a card, each cell
