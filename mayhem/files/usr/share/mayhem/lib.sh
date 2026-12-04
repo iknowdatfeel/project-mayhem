@@ -985,6 +985,7 @@ mayhem_conn_log() {
 mayhem_conn_fold_big() {
 	local size
 
+	[ -f "$MAYHEM_RUN_DIR/conn.log" ] || return 0
 	size="$(wc -c < "$MAYHEM_RUN_DIR/conn.log" 2>/dev/null)"
 	[ "${size:-0}" -gt 262144 ] && mayhem_conn_fold
 	return 0

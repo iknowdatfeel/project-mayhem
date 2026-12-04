@@ -218,10 +218,13 @@ else
 	ok "the FakeDNS range is marked only while xray has FakeDNS"
 fi
 
-# A hidden tab or a paused window: nothing is read, the log untouched.
+# A hidden tab or a paused window: nothing is read, the log untouched. The
+# window still notes itself in conn.watch: the scheduler of an older version,
+# running until procd starts it anew, turns the log off without it.
 : > "$T/xray.calls"
+echo 1 > "$T/run/conn.watch"
 out="$(call '{ "keep": true }')"
-if [ -f "$T/run/conn.log" ] && [ ! -L "$T/run/conn.log" ] && [ ! -s "$T/xray.calls" ] &&
+if [ "$(cat "$T/run/conn.watch")" -gt 1 ] && [ -f "$T/run/conn.log" ] && [ ! -L "$T/run/conn.log" ] && [ ! -s "$T/xray.calls" ] &&
    printf '%s' "$out" | grep -q '"ok": true' && ! printf '%s' "$out" | grep -q '"rows"'; then
 	ok "a hidden tab reads nothing"
 else

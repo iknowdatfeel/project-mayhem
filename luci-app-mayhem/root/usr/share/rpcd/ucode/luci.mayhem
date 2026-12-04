@@ -2023,6 +2023,11 @@ function connections(stop, device, keep) {
 		return { ok: true };
 	}
 
+	// Read by the scheduler of an older version (0.28.0-exp.8 and before),
+	// still running until procd starts it anew: without it that one turned
+	// the log off every minute, even while the window was open.
+	fs.writefile(`${RUN}/conn.watch`, `${time()}\n`);
+
 	// A hidden tab or a paused window: nothing is read.
 	if (keep)
 		return { ok: true };

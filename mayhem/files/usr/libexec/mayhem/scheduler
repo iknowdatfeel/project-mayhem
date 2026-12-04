@@ -94,7 +94,8 @@ dl_pid=""
 job_pid=""
 nap_pid=""
 hc_pid=""
-on_term() {
+# The jobs in the background stop with the scheduler.
+stop_jobs() {
 	[ -n "$hc_pid" ] && kill "$hc_pid" 2>/dev/null
 	[ -n "$job_pid" ] && kill "$job_pid" 2>/dev/null
 	if [ -n "$dl_pid" ]; then
@@ -106,9 +107,21 @@ on_term() {
 		kill "$dl_pid" 2>/dev/null
 	fi
 	[ -n "$nap_pid" ] && kill "$nap_pid" 2>/dev/null
+}
+
+on_term() {
+	stop_jobs
 	exit 0
 }
 trap on_term TERM INT
+
+# Its own files and the functions it loaded, as they were when it started: an
+# update of the package that procd did not restart it for (see the init
+# script) starts it anew with the new ones, within 20 s.
+files_stamp() {
+	echo "$(date -r "$0" +%s 2>/dev/null) $(date -r "$MAYHEM_LIB_DIR/lib.sh" +%s 2>/dev/null)"
+}
+started_stamp="$(files_stamp)"
 
 # sh runs the trap only once a command in the foreground is done: a plain
 # sleep 20 held the TERM of a stop until procd killed the scheduler (and its
@@ -176,6 +189,12 @@ while :; do
 		hc_pid=$!
 		wait "$hc_pid"
 		hc_pid=""
+	fi
+
+	if [ "$(files_stamp)" != "$started_stamp" ]; then
+		mayhem_log "the scheduler was updated, starting it anew"
+		stop_jobs
+		exec "$0"
 	fi
 
 	tick=$((tick + 1))

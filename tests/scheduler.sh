@@ -304,6 +304,42 @@ fi
 kill "$pid" 2>/dev/null
 wait "$pid" 2>/dev/null
 
+# An update of the package that procd did not restart the scheduler for: its
+# files changed, it starts itself anew - once, the same process - with the
+# new functions (an old one turned the connection log off every minute).
+cp "$FILES/usr/libexec/mayhem/scheduler" "$T/scheduler"
+chmod +x "$T/scheduler"
+printf '#!/bin/sh\necho "$*" >> "%s/logger.log"\n' "$T" > "$T/bin/logger"
+: > "$T/log"
+: > "$T/run/active"
+# shellcheck disable=SC2016 # expanded by the stub
+printf '#!/bin/sh\ncase "$*" in *health.uc*) echo health >> "$STUB/log" ;; esac\nexit 0\n' > "$T/bin/ucode"
+chmod +x "$T/bin/ucode"
+PATH="$T/bin:$PATH" MAYHEM_SUB=sub MAYHEM_UPDATE=upd MAYHEM_UCI_DIR="$T" "$T/scheduler" &
+pid=$!
+/bin/sleep 1.2
+echo '# a newer version' >> "$T/lib/lib.sh"
+/bin/sleep 1.5
+before="$(grep -c health "$T/log")"
+/bin/sleep 1
+after="$(grep -c health "$T/log")"
+if [ "$(grep -c 'starting it anew' "$T/logger.log" 2>/dev/null)" = 1 ] && kill -0 "$pid" 2>/dev/null && [ "$after" -gt "$before" ]; then
+	ok "the scheduler starts itself anew once its files change"
+else
+	bad "after an update: $(cat "$T/logger.log" 2>/dev/null) / checks $before -> $after"
+fi
+kill "$pid" 2>/dev/null
+wait "$pid" 2>/dev/null
+
+# The init script names those files to procd: "start" after an update
+# restarts the scheduler that runs the old ones.
+# shellcheck disable=SC2016 # the text of the init script
+if grep -A6 'procd_open_instance scheduler' "$FILES/etc/init.d/mayhem" | grep -q 'procd_set_param file /usr/libexec/mayhem/scheduler "$MAYHEM_LIB_DIR/lib.sh"'; then
+	ok "procd restarts the scheduler when its files change"
+else
+	bad "the scheduler's instance does not name its files"
+fi
+
 rm -rf "$T"
 [ "$fail" = 0 ] && echo "scheduler tests passed"
 exit "$fail"

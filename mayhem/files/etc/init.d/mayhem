@@ -53,6 +53,11 @@ mayhem_instances() {
 
 	procd_open_instance scheduler
 	procd_set_param command /usr/libexec/mayhem/scheduler
+	# An update of the package runs "start" (default_postinst) and leaves a
+	# running scheduler as it is when nothing of the instance changed: the old
+	# one went on with the old functions in memory (it turned the connection
+	# log of the new version off every minute). Its files restart it.
+	procd_set_param file /usr/libexec/mayhem/scheduler "$MAYHEM_LIB_DIR/lib.sh"
 	procd_set_param respawn 3600 30 0
 	# time to stop its jobs before procd kills it
 	procd_set_param term_timeout 10
