@@ -1050,6 +1050,68 @@ else
 	ok "tunnel rules removed on stop"
 fi
 
+# By lists with a rule dnsmasq cannot match (keyword:): every query goes to
+# xray, the names of proxy sections get fake addresses. xray sends into a
+# tunnel an address, and its own lookups skip FakeDNS: a name bound for a
+# tunnel (a proxy section with a tunnel for a server, from the server list
+# too, a tunnel section through xray) timed out by name, "failed to resolve
+# ip > empty response", while its address worked.
+echo "== tunnels behind fake addresses"
+
+cat > "$MAYHEM_UCI_DIR/mayhem" <<EOF
+config settings 'settings'
+	option enabled '1'
+	option mode 'lists'
+	list interface 'br-lan'
+	option ip_family 'ipv4_only'
+
+config dns 'dns'
+	list domestic '45.0.0.2'
+	list remote '45.0.0.4'
+	option hijack '1'
+
+config pool 'pool'
+	list iface_node 'tun0'
+	option select 'manual'
+	option selected 'tun0'
+
+config section 'tun'
+	option type 'proxy'
+	list iface_node 'tun0'
+	list domain 'full:www.yt.test'
+	list domain 'keyword:dns-split-test'
+
+config section 'frompool'
+	option type 'proxy'
+	option use_pool '1'
+	list domain 'listed.test'
+
+config section 'tunx'
+	option type 'interface'
+	option interface 'tun0'
+	option route_mode 'xray'
+	list domain 'viaxray.test'
+
+config section 'ss'
+	option type 'proxy'
+	list link '$SS_LINK_A'
+	list domain 'mytube2.example'
+EOF
+
+if start_mayhem uci; then
+	expect_fake "every name of a rule gets a fake address" client 192.168.1.1 53 www.yt.test
+	expect "proxy section with a tunnel for its server, by name" 45.0.1.1 $(site www.yt.test)
+	expect "section of the server list, a tunnel picked there, by name" 45.0.1.1 $(site listed.test)
+	expect "tunnel section through xray, by name" 45.0.1.1 $(site viaxray.test)
+	expect "proxy section with a proxy server, by name" 45.0.0.3 $(site mytube2.example)
+	if grep -q 'empty response' "$WORK/run.log"; then
+		bad "xray could not resolve a name for a tunnel: $(grep 'empty response' "$WORK/run.log" | tail -n 1)"
+	else
+		ok "xray resolves the names it sends into a tunnel"
+	fi
+fi
+stop_mayhem
+
 echo "== the rest of the traffic into a kernel tunnel"
 
 cat > "$MAYHEM_UCI_DIR/mayhem" <<EOF

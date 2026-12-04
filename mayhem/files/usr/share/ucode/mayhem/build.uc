@@ -1747,6 +1747,10 @@ export function build(model) {
 	const lists_missing = [];
 
 	const proxy_domains = uset();
+	// Names whose traffic xray may send into a network tunnel (a proxy
+	// section with a tunnel among its servers, a tunnel section through
+	// xray): with FakeDNS xray needs a real address for them, see servers.
+	const real_domains = uset();
 	const block_domains = uset();
 	const dns_block = [];			// lists of names dnsmasq refuses itself (block sections)
 	const dns_redirect = is_true(D.hijack ?? '1');
@@ -1943,6 +1947,9 @@ export function build(model) {
 				proxy_targets[name] = target;
 				add_local(sec, target);
 				proxy_domains.add_all(domains);
+
+				if (length(filter(state.sections.pool?.nodes ?? [], (n) => n.iface != null)))
+					real_domains.add_all(domains);
 				to_xray(name, RL);
 				push(xray_dns, { name: name, RL: RL, type: info.type });
 				break;
@@ -2133,6 +2140,9 @@ export function build(model) {
 			add_local(sec, target);
 
 			proxy_domains.add_all(domains);
+
+			if (length(filter(nodes, (n) => n.source == 'interface')))
+				real_domains.add_all(domains);
 			to_xray(name, RL);
 			push(xray_dns, { name: name, RL: RL, type: info.type });
 			break;
@@ -2241,6 +2251,7 @@ export function build(model) {
 				(tv6 ? tun_domains : tun_domains4).add_all(domains);
 			else if (fake) {
 				proxy_domains.add_all(domains);
+				real_domains.add_all(domains);
 				to_xray(name, RL);
 			}
 			else
@@ -2624,6 +2635,17 @@ export function build(model) {
 			split = r.names;
 	}
 
+	// FakeDNS with a list of domains answers the network; xray's own lookups
+	// skip it, and disableFallbackIfMatch keeps them from the other servers:
+	// "empty response". A proxy server resolves the name itself, a tunnel
+	// does not: xray sends into it an address (freedom), and the names that
+	// may go there got "failed to resolve ip" and timed out by name while
+	// the address worked. Their real addresses come from the remote DNS,
+	// right after FakeDNS: the network still gets fake ones.
+	const real_servers = () => length(real_domains.items)
+		? map(remote, (r) => ns(r, { domains: real_domains.items, skipFallback: true }))
+		: [];
+
 	const servers = [];
 	const host_rules = [ ...server_hosts, ...node_hosts, ...map(endpoint_domains, (h) => `full:${h}`) ];
 
@@ -2653,6 +2675,8 @@ export function build(model) {
 
 			if (length(fdoms))
 				push(servers, { address: 'fakedns', domains: fdoms, skipFallback: true });
+
+			push(servers, ...real_servers());
 		}
 		else if (!fake && length(proxy_domains.items))
 			for (let r in remote)
@@ -2688,6 +2712,8 @@ export function build(model) {
 		if (fake && kdef) {
 			if (length(proxy_domains.items))
 				push(servers, { address: 'fakedns', domains: proxy_domains.items, skipFallback: true });
+
+			push(servers, ...real_servers());
 		}
 		else if (fake)
 			push(servers, { address: 'fakedns' });

@@ -105,6 +105,12 @@ else
 	bad "DNS servers in a row: $out"
 fi
 
+if out="$(uc "$ROOT/tests/tunfake.uc" 2>&1)"; then
+	ok "names bound for a tunnel behind FakeDNS: a real DNS for xray"
+else
+	bad "names bound for a tunnel behind FakeDNS: $out"
+fi
+
 if out="$(uc "$ROOT/tests/dnslevel.uc" 2>&1)"; then
 	ok "DNS queries of the network: a level that lets them go after the answer"
 else
